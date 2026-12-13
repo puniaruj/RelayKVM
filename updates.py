@@ -78,8 +78,9 @@ def prepare(info,report):
     download(info,file,report)
     report("Verifying the new app…")
     if INSTALLED:
-        if file.read_bytes()[:2]!=b"MZ":
-            raise ValueError("Invalid Windows installer")
+        with file.open("rb") as installer:
+            if installer.read(2)!=b"MZ":
+                raise ValueError("Invalid Windows installer")
         return stage,file,target
     if WIN:
         exe = file
@@ -98,7 +99,17 @@ def install(prepared):
     env = dict(os.environ,PYINSTALLER_RESET_ENVIRONMENT="1")
     if INSTALLED:
         # Let Setup manage replacement, uninstall records and shortcuts.
-        subprocess.Popen([str(file),"/NORESTART"],env=env,cwd=stage.name)
+        env.update(RELAY_SETUP=str(file),RELAY_STAGE=stage.name)
+        command = """
+$ErrorActionPreference = 'Stop'
+Start-Sleep -Seconds 2
+Start-Process -FilePath $env:RELAY_SETUP -ArgumentList '/NORESTART' -Wait
+Remove-Item -LiteralPath $env:RELAY_SETUP
+[System.IO.Directory]::Delete($env:RELAY_STAGE)
+"""
+        subprocess.Popen([str(Path(os.environ["SystemRoot"])/"System32/WindowsPowerShell/v1.0/powershell.exe"),
+                          "-NoProfile","-NonInteractive","-WindowStyle","Hidden","-Command",command],
+                         env=env,creationflags=subprocess.CREATE_NO_WINDOW,cwd=tempfile.gettempdir())
         stage._finalizer.detach()
         return
     # Paths are arguments or environment values, never interpolated into commands.

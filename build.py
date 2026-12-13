@@ -2,6 +2,9 @@ from pathlib import Path
 from subprocess import check_call
 import sys, os
 from updates import VERSION
+from notices import generate
+
+generate()
 from PIL import Image, ImageDraw
 
 image = Image.new("RGBA",(512,512))
@@ -13,7 +16,7 @@ for y,color,d in [(184,"#59e3c4",1),(328,"#ffffff",-1)]:
     pen.line([(x-78*d,y-76),(x,y),(x-78*d,y+76)],color,44,joint="curve")
 image.resize((64,64),Image.Resampling.LANCZOS).save("relay.png")
 args=[sys.executable,"-m","PyInstaller","--noconfirm","--windowed","--name","Relay",
-      "--log-level","WARN","--add-data","relay.png:."]
+      "--log-level","WARN","--add-data","relay.png:.","--add-data","THIRD-PARTY.txt:."]
 if sys.platform=="win32":
     image.save("relay.ico")
     check_call([sys.executable,"-m","PyInstaller","--noconfirm","--log-level","WARN","windows.spec"])

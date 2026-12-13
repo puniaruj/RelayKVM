@@ -1,5 +1,5 @@
 # One analysis for both builds. Relay uses raster QWidget painting, not Qt Quick or OpenGL.
-a = Analysis(["relay.py"],datas=[("relay.png",".")],excludes=["tkinter"])
+a = Analysis(["relay.py"],datas=[("relay.png","."),("THIRD-PARTY.txt",".")],excludes=["tkinter"])
 a.binaries = [b for b in a.binaries if not b[0].lower().endswith("opengl32sw.dll")]
 pyz = PYZ(a.pure)
 # Preserve the portable update asset for v0.5 and earlier.

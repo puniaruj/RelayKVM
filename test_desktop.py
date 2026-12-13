@@ -9,6 +9,20 @@ import link,preferences,service,updates
 
 
 class DesktopTests(TestCase):
+    def test_input_wake(self):
+        import select
+        from reverse import MacSender
+        wake = service.Wake()
+        self.addCleanup(wake.close)
+        sender = MacSender(threading.Event(),Mock())
+        sender.wake = wake.signal
+        self.assertFalse(select.select([wake.reader],[],[],0)[0])
+        sender.push(b"M",3,7)
+        sender.push(b"M",1,2)
+        self.assertTrue(select.select([wake.reader],[],[],1)[0])
+        self.assertTrue(wake.reader.recv(100))
+        self.assertEqual(sender.drain(),link.FRAME.pack(b"M",4,9))
+
     def test_personal(self):
         self.assertEqual(link.validate("Test custom code!"),"Test custom code!")
         for code in ("x","pass","1111111111111111"," Space at start","海 ↔ 🌈","a"*256):

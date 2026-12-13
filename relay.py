@@ -157,6 +157,8 @@ class Relay(Surface):
         self.tray_status.setEnabled(False)
         self.menu.addAction("Open Relay",lambda:self.present())
         self.menu.addAction("Settings",lambda:self.present(1))
+        self.legal = button("Qt & third-party notices",self.open_notices,"link")
+        version.addWidget(self.legal)
         self.copy_action = self.menu.addAction("Copy pairing code",self.copy_code)
         self.switch = self.menu.addAction(self.action.text(),self.toggle)
         self.menu.addSeparator()
@@ -191,6 +193,21 @@ class Relay(Surface):
         self.share.toggled.connect(self.copied.setEnabled)
         self.copied.setEnabled(self.share.isChecked())
         self.adjustSize()
+
+    def open_notices(self):
+        from PySide6.QtWidgets import QDialog,QPlainTextEdit
+        doc = APP.with_name("THIRD-PARTY.txt")
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Qt and third-party notices")
+        dialog.resize(660,510)
+        layout = QVBoxLayout(dialog)
+        view = QPlainTextEdit()
+        view.setReadOnly(True)
+        view.setStyleSheet("background:#142039;color:#eef5ff")
+        view.setPlainText(doc.read_text(encoding="utf8") if doc.exists() else "Run python build.py to collect notices.")
+        layout.addWidget(view)
+        dialog.exec()
+        dialog.deleteLater()
 
     def open_notice(self):
         if self.request.token:
@@ -572,6 +589,11 @@ if __name__=="__main__":
             sys.exit()
     ui = Relay()
     if SMOKE:
+        if getattr(sys,"frozen",False):
+            assert APP.with_name("THIRD-PARTY.txt").is_file()
+            if WIN:
+                assert updates.INSTALLED == (Path(sys.executable).name=="Relay.exe" and
+                                             (Path(sys.executable).parent/"_internal").is_dir())
         prefs.vault()
         link.context(True,link.code())
         ui.grab()

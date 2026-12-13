@@ -3,6 +3,7 @@ __pycache__/
 !windows.spec
 *.pkg
 Relay-Windows-Setup.exe
+THIRD-PARTY.txt
 dist/
 build/
 relay.ico
