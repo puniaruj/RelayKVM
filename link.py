@@ -1,4 +1,4 @@
-import ssl, socket, secrets, struct, time, select, ipaddress
+import ssl, socket, secrets, struct, time, select, ipaddress, hashlib
 
 PORT = 49238
 FRAME = struct.Struct("!cii")
@@ -8,13 +8,18 @@ ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 def code():
     return "-".join("".join(secrets.choice(ALPHABET) for _ in range(5)) for _ in range(4))
 
+def validate(password):
+    if not 12 <= len(password) <= 128 or password != password.strip() or not password.isprintable():
+        raise ValueError("Use 12–128 characters without spaces at the ends.")
+    if len(set(password)) < 4:
+        raise ValueError("Choose a less repetitive pairing code.")
+    return password
+
 def context(server, password):
     if not getattr(ssl, "HAS_PSK", False):
         raise RuntimeError("Install Python 3.13 or newer with OpenSSL PSK support.")
-    key = password.upper().replace("-", "").replace(" ", "")
-    if len(key) != 20 or any(c not in ALPHABET for c in key):
-        raise ValueError("Enter all four groups of the Mac pairing code.")
-    key = key.encode()
+    key = hashlib.scrypt(validate(password).encode(),salt=b"RelayKVM/pair/v3",
+                         n=32768,r=8,p=1,maxmem=67108864,dklen=32)
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER if server else ssl.PROTOCOL_TLS_CLIENT)
     ctx.minimum_version = ctx.maximum_version = ssl.TLSVersion.TLSv1_2
     ctx.set_ciphers(CIPHER)

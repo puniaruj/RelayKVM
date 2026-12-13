@@ -1,0 +1,63 @@
+import hashlib
+import io
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+from unittest.mock import patch,Mock
+import threading
+import link,preferences,service,updates
+
+
+class DesktopTests(TestCase):
+    def test_personal(self):
+        self.assertEqual(link.validate("Test custom code!"),"Test custom code!")
+        for bad in ("","pass","1111111111111111"," Space at start"):
+            with self.assertRaises(ValueError):
+                link.validate(bad)
+        self.assertNotEqual(link.code(),link.code())
+
+    def test_preferences(self):
+        with TemporaryDirectory() as d, patch.object(preferences,"HOME",Path(d)), \
+              patch.object(preferences,"SETTINGS",Path(d)/"settings.json"), \
+              patch.object(preferences,"vault") as get:
+            code = link.code()
+            preferences.remember("10.0.0.8",code,True)
+            self.assertEqual(preferences.load(),dict(address="10.0.0.8",reconnect=True))
+            get.return_value.set_password.assert_called_once_with(preferences.SERVICE,preferences.ACCOUNT,code)
+            self.assertNotIn(code,preferences.SETTINGS.read_text())
+            preferences.forget()
+            self.assertFalse(preferences.load())
+            get.return_value.delete_password.assert_called_once()
+
+    def test_reconnect(self):
+        cancel = threading.Event()
+        cancel.wait = Mock(return_value=False)
+        def attempt(ip,key,stop,report):
+            stop.set()
+            if connect.call_count==2:
+                cancel.set()
+        with patch.object(service,"connect",side_effect=attempt) as connect:
+            service.run("10.0.0.8",link.code(),cancel,Mock(),False,True)
+            self.assertEqual(connect.call_count,2)
+            cancel.wait.assert_called_once_with(2)
+
+    def test_selection(self):
+        url = f"https://github.com/{updates.REPO}/releases/download/v0.4.0/{updates.ASSET}"
+        asset = dict(name=updates.ASSET,browser_download_url=url,digest="sha256:"+"a"*64,size=8)
+        release = dict(tag_name="v0.4.0",draft=False,assets=[asset])
+        self.assertEqual(updates.choose([release])[0],"v0.4.0")
+        self.assertIsNone(updates.choose([dict(release,draft=True)]))
+        self.assertIsNone(updates.choose([dict(release,tag_name="v0.1.0")]))
+        asset["browser_download_url"] = "https://example.org/"+updates.ASSET
+        self.assertIsNone(updates.choose([release]))
+
+    def test_verify_before_install(self):
+        with TemporaryDirectory() as d:
+            data = b"test"
+            target = Path(d)/"package"
+            info = ("v0.4.0","test",hashlib.sha256(data).hexdigest(),len(data))
+            with patch.object(updates,"open_url",return_value=io.BytesIO(b"oops")):
+                with self.assertRaises(ValueError):
+                    updates.download(info,target,Mock())
+            with patch.object(updates,"open_url",return_value=io.BytesIO(data)):
+                updates.download(info,Path(d)/"valid",Mock())

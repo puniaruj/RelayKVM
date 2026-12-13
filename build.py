@@ -15,17 +15,17 @@ args=[sys.executable,"-m","PyInstaller","--noconfirm","--windowed","--name","Rel
       "--log-level","WARN","--add-data","relay.png:."]
 if sys.platform=="win32":
     image.save("relay.ico")
-    check_call(args+["--icon","relay.ico","--onefile","--hidden-import","pystray._win32","relay.py"])
+    check_call(args+["--icon","relay.ico","--onefile","relay.py"])
 else:
     image.save("relay.icns")
     check_call(args+["--icon","relay.icns","--osx-bundle-identifier","io.github.puniaruj.relaykvm",
-                     "--exclude-module","tkinter","menubar.py"])
+                     "--exclude-module","tkinter","relay.py"])
     app="dist/Relay.app"
     plist=app+"/Contents/Info.plist"
     import plistlib
     p=Path(plist)
     info=plistlib.loads(p.read_bytes())
-    info.update(LSUIElement=True,CFBundleShortVersionString="0.2.0",
+    info.update(LSUIElement=True,CFBundleShortVersionString="0.3.0",
                 NSLocalNetworkUsageDescription="Pair with your Windows controller on the local network.")
     p.write_bytes(plistlib.dumps(info))
     check_call(["codesign","--force","--deep","--sign","-",app])
