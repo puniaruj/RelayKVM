@@ -3,6 +3,7 @@ import ctypes as C
 import sys
 import threading
 from link import FRAME
+from transfers import Transfers
 
 LIMIT = 16 * 1024 * 1024
 CHUNK = 16384
@@ -10,13 +11,15 @@ PIXELS = 24000000
 
 
 class Channel:
-    def __init__(self,enabled,deliver):
+    def __init__(self,enabled,deliver,notify=lambda *args:None):
         self.enabled = enabled
         self.deliver = deliver
         self.lock = threading.Lock()
+        self.files = Transfers(notify)
         self.reset()
 
     def reset(self):
+        self.files.reset()
         with self.lock:
             self.peer = False
             self.announce = True
@@ -86,7 +89,7 @@ class Clipboard:
     def skip(self):
         self.last = self.sequence()
 
-    def read(self,channel,secret):
+    def read(self,channel,secret,allow_files=False):
         from PySide6.QtCore import QBuffer,QIODevice
         current = self.sequence()
         if current==self.last:
@@ -97,19 +100,39 @@ class Clipboard:
         mime = self.clip.mimeData()
         if not mime:
             return
+        if not mime.formats():
+            return
         self.last = current
         formats = " ".join(mime.formats()).lower()
         if any(tag in formats for tag in ("concealedtype","transienttype","excludeclipboard",
                                           "canincludeinclipboardhistory","x-relay-remote")):
             return
-        if mime.hasImage():
-            image = self.clip.image()
-            if image.isNull() or image.width()*image.height()>PIXELS:
+        if mime.hasUrls():
+            paths = [url.toLocalFile() for url in mime.urls() if url.isLocalFile()]
+            if paths:
+                if allow_files:
+                    channel.files.offer(paths,True)
+                else:
+                    channel.files.notify("progress","To offer copied files, enable them in Settings")
+                return
+        from PySide6.QtGui import QImage
+        image = self.clip.image() if mime.hasImage() else QImage()
+        if image.isNull():
+            for fmt in ("image/png","image/jpeg","image/webp","image/bmp","image/tiff","public.png","public.jpeg"):
+                if mime.hasFormat(fmt):
+                    image = QImage.fromData(bytes(mime.data(fmt)))
+                    if not image.isNull():
+                        break
+        if not image.isNull():
+            if image.width()*image.height()>PIXELS:
+                channel.files.notify("progress","Large image · use Send files instead")
                 return
             buf = QBuffer()
             buf.open(QIODevice.WriteOnly)
-            if image.save(buf,"PNG"):
+            if image.save(buf,"PNG") and buf.size()<=LIMIT:
                 channel.offer("png",bytes(buf.data()))
+            else:
+                channel.files.notify("progress","Large image · use Send files instead")
         elif mime.hasText() and not mime.hasUrls():
             value = mime.text()
             if value != secret:
@@ -120,7 +143,10 @@ class Clipboard:
         from PySide6.QtGui import QImage
         import struct
         mime = QMimeData()
-        if kind=="png":
+        if kind=="file":
+            from PySide6.QtCore import QUrl
+            mime.setUrls([QUrl.fromLocalFile(str(data))])
+        elif kind=="png":
             if len(data)<24 or data[:8]!=b"\x89PNG\r\n\x1a\n" or data[12:16]!=b"IHDR":
                 return
             w,h = struct.unpack_from("!II",data,16)
@@ -130,6 +156,7 @@ class Clipboard:
             if img.isNull():
                 return
             mime.setImageData(img)
+            mime.setData("image/png",data)
         else:
             try:
                 mime.setText(data.decode("utf8"))

@@ -5,7 +5,8 @@ import threading
 from PySide6.QtWidgets import (QApplication,QHBoxLayout,QVBoxLayout,QMenu,
     QSystemTrayIcon,QLineEdit,QComboBox,QStackedWidget,QWidget,QCheckBox,QMessageBox)
 from PySide6.QtGui import QIcon,QDesktopServices
-from PySide6.QtCore import Qt,QTimer,Signal,QUrl,QLockFile
+from PySide6.QtCore import Qt,QTimer,Signal,QUrl,QLockFile,QSettings
+from quick import Mini, Request, Drop
 import link, service, preferences as prefs, updates, sharing
 from glass import Surface, Devices, label, button, panel, STYLE, Toggle, status_icon
 
@@ -39,6 +40,10 @@ class Relay(Surface):
         self.busy = self.quitting = self.persisted = False
         self.server = not WIN
         self.online = False
+        self.options = QSettings(str(prefs.HOME/"options.ini"),QSettings.IniFormat)
+        self.macbar = None
+        self.background_check = False
+        self.notified = None
         self.clipboard = self.channel = None
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.sync)
@@ -99,6 +104,12 @@ class Relay(Surface):
         self.action = button("Connect" if WIN else "Start receiver",self.toggle,"primary")
         form.addSpacing(3)
         form.addWidget(self.action)
+        self.drop = Drop(self)
+        self.drop.setVisible(False)
+        form.addWidget(self.drop)
+        self.transfer = label("")
+        self.transfer.setVisible(False)
+        form.addWidget(self.transfer)
         self.hint = label("")
         self.hint.setAlignment(Qt.AlignCenter)
         layout.addWidget(self.hint)
@@ -114,9 +125,12 @@ class Relay(Surface):
         self.auto.setChecked(True)
         self.login = Toggle("Open Relay at login")
         self.share = Toggle("Share text and images both ways")
-        for w in (self.remember,self.auto,self.login,self.share):
+        self.copied = Toggle("Offer files copied in Finder or Explorer")
+        self.copied.setChecked(self.options.value("copied",False,type=bool))
+        self.copied.clicked.connect(lambda on:self.options.setValue("copied",on))
+        for w in (self.remember,self.auto,self.login,self.share,self.copied):
             options.addWidget(w)
-        warning = label("Disconnect to change pairing and sharing. Enable on both devices. Copied passwords may also sync.")
+        warning = label("Enable clipboard sharing on both devices before offering copied files. Copied passwords may also sync.")
         warning.setWordWrap(True)
         options.addWidget(warning)
         self.forget = button("Forget pairing",self.forget_pair)
@@ -126,6 +140,9 @@ class Relay(Surface):
                 QUrl("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"))))
         version = panel(layout)
         row(version,label("Software updates","heading"),None,label("v"+updates.VERSION))
+        self.automatic = Toggle("Check for updates automatically")
+        self.automatic.setChecked(self.options.value("automatic",True,type=bool))
+        version.addWidget(self.automatic)
         self.notice = label("Check GitHub for a newer version of Relay.")
         self.notice.setWordWrap(True)
         version.addWidget(self.notice)
@@ -144,17 +161,65 @@ class Relay(Surface):
         self.switch = self.menu.addAction(self.action.text(),self.toggle)
         self.menu.addSeparator()
         self.menu.addAction("Quit Relay",self.quit_app)
-        self.tray.setContextMenu(self.menu)
-        self.role(self.server)
+        self.mini = Mini(self)
+        self.request = Request(self)
+        self.menu.addAction("Send files…",self.drop.browse)
+        self.menu.addAction("Quick panel",self.mini.toggle_panel)
         if WIN:
-            self.tray.activated.connect(lambda r:self.present() if r==QSystemTrayIcon.Trigger else None)
+            self.tray.setContextMenu(self.menu)
+        self.role(self.server)
+        self.tray.activated.connect(lambda r:self.mini.toggle_panel() if r==QSystemTrayIcon.Trigger else None)
+        self.tray.messageClicked.connect(self.open_notice)
+        if not WIN:
+            from macbar import MacBar
+            self.macbar = MacBar(self)
+        self.update_timer = QTimer(self)
+        self.update_timer.setInterval(12*60*60*1000)
+        self.update_timer.timeout.connect(self.check_background)
+        self.automatic.clicked.connect(self.choose_updates)
         if not SMOKE:
-            self.tray.show()
+            if not self.macbar:
+                self.tray.show()
             self.restore()
+            if self.automatic.isChecked():
+                self.update_timer.start()
+                QTimer.singleShot(7000,self.check_background)
         self.login.clicked.connect(self.change_login)
         self.remember.clicked.connect(self.change_memory)
         self.auto.clicked.connect(self.change_auto)
         self.share.clicked.connect(self.change_sharing)
+        self.share.toggled.connect(self.copied.setEnabled)
+        self.copied.setEnabled(self.share.isChecked())
+        self.adjustSize()
+
+    def open_notice(self):
+        if self.request.token:
+            self.request.reveal()
+        else:
+            self.present(1 if self.next_update else 0)
+
+    def choose_updates(self,on):
+        self.options.setValue("automatic",on)
+        if on:
+            self.update_timer.start()
+            self.check_background()
+        else:
+            self.update_timer.stop()
+
+    def check_background(self):
+        if self.automatic.isChecked() and not self.busy and not self.next_update and not self.quitting:
+            self.background_check = True
+            self.update_click()
+
+    def send_files(self,files):
+        if self.online and self.channel:
+            self.channel.files.offer(files)
+            self.show_transfer("Preparing transfer…")
+
+    def show_transfer(self,message):
+        self.transfer.setText(self.transfer.fontMetrics().elidedText(message,Qt.ElideMiddle,386))
+        self.transfer.setToolTip(message)
+        self.transfer.setVisible(bool(message))
         self.adjustSize()
 
     def role(self,server):
@@ -199,12 +264,19 @@ class Relay(Surface):
 
     def sync(self):
         if self.online and self.clipboard and self.channel:
-            self.clipboard.read(self.channel,self.code.text())
+            self.clipboard.read(self.channel,self.code.text(),self.copied.isChecked())
 
     def connection(self,active):
         if self.online==active:
             return
         self.online = active
+        if self.macbar:
+            self.macbar.state(active)
+        self.drop.setVisible(active)
+        if not active:
+            self.request.dismiss()
+            self.show_transfer("")
+        self.adjustSize()
         self.tray.setIcon(status_icon(active))
         self.footer.setText(service.LOCAL+"  /  "+("Receiver" if self.server else "Sender")+
                             ("  ·  Connected" if active else ""))
@@ -227,7 +299,7 @@ class Relay(Surface):
 
     def closeEvent(self,event):
         event.ignore()
-        if self.tray.isSystemTrayAvailable():
+        if self.macbar or self.tray.isSystemTrayAvailable():
             self.hide()
         else:
             self.showMinimized()
@@ -343,7 +415,8 @@ class Relay(Surface):
         self.saved_this_time = False
         self.clipboard = sharing.Clipboard() if self.share.isChecked() else None
         channel = self.channel = sharing.Channel(self.share.isChecked(),
-            lambda kind,data:self.event_ready.emit("clip",(channel,kind,data)))
+            lambda kind,data:self.event_ready.emit("clip",(channel,kind,data)),
+            lambda kind,data:self.event_ready.emit("file",(channel,kind,data)))
         self.session = stop = threading.Event()
         self.controls(True)
         self.status.setText("Starting receiver…" if self.server else "Connecting…")
@@ -358,6 +431,29 @@ class Relay(Surface):
         threading.Thread(target=worker,daemon=True).start()
 
     def process(self,kind,value):
+        if kind=="file":
+            channel,typ,data = value
+            if channel is not self.channel or not self.online or self.session.is_set():
+                return
+            if typ=="request":
+                self.mini.hide()
+                self.request.ask(*data)
+                if WIN:
+                    self.tray.showMessage("Incoming file from "+service.REMOTE,"Accept or decline in Relay")
+            elif typ=="dismiss" and data==self.request.token:
+                self.request.dismiss()
+            elif typ=="progress":
+                self.show_transfer(data)
+            elif typ=="saved":
+                path,copied = data
+                if copied and self.clipboard:
+                    self.clipboard.write("file",path)
+                self.show_transfer("Saved in Downloads / Relay · "+path.name)
+                if WIN:
+                    self.tray.showMessage("File received","Saved in Downloads / Relay")
+                elif not self.isVisible() and not self.mini.isVisible():
+                    self.mini.toggle_panel()
+            return
         if kind=="clip":
             channel,typ,data = value
             if channel is self.channel and self.online and self.clipboard and not self.session.is_set():
@@ -406,6 +502,7 @@ class Relay(Surface):
             self.quit_app()
         else:
             self.busy = False
+            automatic,self.background_check = self.background_check,False
             self.check.setEnabled(True)
             self.next_update = value if kind=="found" else None
             self.check.setText("Install and restart" if self.next_update else "Check for updates")
@@ -413,6 +510,13 @@ class Relay(Surface):
                 self.notice.setText(value)
             elif value:
                 self.notice.setText(f"Relay {value[0]} is available. Installing will end this session.")
+                self.tabs[1].setText("Settings •")
+                if automatic and self.notified!=value[0]:
+                    self.notified = value[0]
+                    if WIN:
+                        self.tray.showMessage("Relay "+value[0]+" available","Install from Settings.")
+                    elif self.macbar:
+                        self.macbar.item.button().setTitle_(" •")
             else:
                 self.notice.setText("Relay is up to date.")
 
@@ -432,7 +536,7 @@ class Relay(Surface):
         threading.Thread(target=task,daemon=True).start()
 
     def quit_app(self):
-        if self.busy:
+        if self.busy and not self.background_check:
             self.present(1)
             self.notice.setText("Wait for the update check or download to finish.")
             return
@@ -449,6 +553,8 @@ class Relay(Surface):
                 self.process("error",str(exc))
                 return
         self.tray.hide()
+        if self.macbar:
+            self.macbar.close()
         QApplication.quit()
 
 
@@ -469,6 +575,8 @@ if __name__=="__main__":
         prefs.vault()
         link.context(True,link.code())
         ui.grab()
+        ui.mini.refresh()
+        ui.mini.grab()
         QTimer.singleShot(100,app.quit)
     elif "--background" not in sys.argv or not ui.persisted or not ui.tray.isSystemTrayAvailable():
         ui.show()

@@ -2,28 +2,36 @@
 
 Choose either the Windows PC or the Mac as the keyboard and mouse sender. Press **F8** to switch both devices. Each computer keeps its own display.
 
-[Windows x64](https://github.com/puniaruj/RelayKVM/releases/download/v0.4.0/Relay-Windows.exe) · [Mac Apple silicon](https://github.com/puniaruj/RelayKVM/releases/download/v0.4.0/Relay-Mac-Apple-Silicon.zip) · [Mac Intel](https://github.com/puniaruj/RelayKVM/releases/download/v0.4.0/Relay-Mac-Intel.zip) · [Release notes](https://github.com/puniaruj/RelayKVM/releases)
+[Windows x64](https://github.com/puniaruj/RelayKVM/releases/download/v0.5.0/Relay-Windows.exe) · [Mac Apple silicon](https://github.com/puniaruj/RelayKVM/releases/download/v0.5.0/Relay-Mac-Apple-Silicon.zip) · [Mac Intel](https://github.com/puniaruj/RelayKVM/releases/download/v0.5.0/Relay-Mac-Intel.zip) · [Release notes](https://github.com/puniaruj/RelayKVM/releases)
 
 ## Pair the computers
 
-1. Upgrade both computers together. In version 0.3, choose Settings → Check for updates → Install and restart. For manual installation quit old copies, put Relay.app in Applications and keep the Windows executable in a permanent writable folder.
+1. Upgrade both computers together. In version 0.3 or 0.4, choose Settings → Check for updates → Install and restart. For manual installation quit old copies, put Relay.app in Applications and keep the Windows executable in a permanent writable folder.
 2. On the Mac, allow Relay in System Settings → Privacy & Security → Accessibility. For Mac sender mode allow Input Monitoring if requested. Reopen Relay after changing permissions. Allow local network access if prompted.
 3. Select **Receiver** on the computer to be controlled. Select a private network address. Use Generate for a strong code or type any nonempty single-line code. Letters, spaces, punctuation and Unicode work. Short or predictable codes put your computer at risk. Start the receiver.
 4. Pick **Sender** on the computer with the physical keyboard and mouse. Enter the receiver's address and exact code, then Connect. The tray or menu bar logo turns green when paired and gray when disconnected. Click the Mac icon or right-click the Windows icon to manage the connection.
 5. Press F8 on the sender to switch both devices. Use Fn+F8 if your keyboard defaults to media controls. Control+Esc on the sender also returns control. Release held buttons and modifiers before switching. Disconnect on both computers before swapping roles.
 6. Enable **Open Relay at login** in Settings on both computers if desired. Relay remembers one pairing and role per machine. Reconnection begins with local input on the sender. A changed IP address requires selecting the new address again.
 
+## Quick panel and file transfers
+
+Click the Mac menu bar icon or Windows tray icon for connection status, a drop zone, Settings and Open Relay. Windows also has a right-click menu. While paired, drop regular files directly onto the Mac menu bar icon, onto either drop zone, or click Browse. Transfer direction is independent of keyboard control and clipboard settings.
+
+The recipient gets an Accept / Decline request for each file. Only the name, size and transfer metadata go ahead of approval. Requests expire after two minutes. Accepted files stream over the encrypted link. Relay checks the SHA-256 digest before publishing the file in Downloads/Relay. It keeps existing files by choosing a numbered name. Relay never opens a received file. Accept only files you expect from a trusted device. Folders, symlinks, hidden files, incompatible names and cloud-only placeholders are unsupported. Use ZIP for folders. Each batch accepts up to 64 files. The default destination needs a filesystem supporting hard links, such as NTFS or APFS.
+
 ## Shared clipboard
 
-While disconnected, turn on **Settings → Share text and images both ways** on both computers, then connect. Copy new plain text or an image on either computer and paste on the other, regardless of which device has control. This is independent of the F8 switch. The app skips pre-existing clipboard contents, its own pairing code, and recognized private clipboard formats. Other passwords and sensitive data can still sync. Only use it between trusted computers. The OS may keep copies in clipboard history or cloud sync. Disconnect to stop sharing.
+While disconnected, enable **Share text and images both ways** on both computers, then connect. Plain text and image pixels sync independently of F8. Raw clipboard transfers support up to 16 MiB of UTF-8 or encoded PNG data and images up to 24 megapixels. Use file transfer for larger images.
 
-Transfers use the same authenticated TLS stream as input. PNG or UTF-8 content up to 16 MiB per copy is supported, with a 24-megapixel image limit. Use Copy Image, not a file selection. Files, formatted documents and clipboard history are outside scope. Wait for large images to transfer before pasting.
+Copying a document or photo in Finder or Explorer copies a file reference. For those copies, also enable **Offer files copied in Finder or Explorer** on the copying computer. The other computer receives a request. On acceptance, Relay saves the file and places a reference on the clipboard for pasting in a folder. For multiple files, the last accepted file stays on the clipboard. Use Downloads/Relay for the whole batch.
+
+Relay skips pre-existing clipboard contents, its own pairing code and recognized private clipboard formats. Other passwords and sensitive data may sync, and clipboard or cloud history may retain them. Turn off file offers if you do not want file names shared. Disconnect to stop transfers.
 
 ## Pairing and updates
 
 Codes are saved in macOS Keychain or Windows Credential Manager. The address and reconnect setting are stored separately in the user profile. Use Forget pairing on each computer to clear local saved details. To revoke a paired sender, stop the receiver, generate a different code and restart the receiver. Choose a high-entropy passphrase unique to Relay, never an account password. The generated code is recommended.
 
-Open **Settings → Check for updates**. Relay checks the public GitHub release feed including previews. If a newer compatible build is available, **Install and restart** downloads the asset, compares the size and SHA-256 digest against GitHub metadata, and smoke-tests the app before replacement. This relies on the GitHub repository and HTTPS. It does not verify a separate publisher signature. On Windows the replacement step uses a hidden PowerShell process. Updates require write access to the app folder. If installation is blocked use the Releases page. An updated Mac app may need renewed Accessibility or Keychain approval.
+Automatic checks are enabled by default at launch and every 12 hours while running. Turn them off in Settings if desired. Updates are installed only on request. For an immediate check, open **Settings → Check for updates**. Relay checks the public GitHub release feed including previews. If a newer compatible build is available, **Install and restart** downloads the asset, compares the size and SHA-256 digest against GitHub metadata, and smoke-tests the app before replacement. This relies on the GitHub repository and HTTPS. It does not verify a separate publisher signature. On Windows the replacement step uses a hidden PowerShell process. Updates require write access to the app folder. If installation is blocked use the Releases page. An updated Mac app may need renewed Accessibility or Keychain approval.
 
 The downloads are preview builds. Windows is unsigned and the Mac app uses an ad hoc signature without Apple notarization. The operating system may warn or block launch. Verify the SHA-256 checksum from the release and review the source before trusting a build. You can also build locally. No administrator privileges or command window are needed during ordinary use.
 

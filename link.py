@@ -23,11 +23,11 @@ def context(server, password):
     ctx.set_ciphers(CIPHER)
     ctx.options |= ssl.OP_NO_TICKET
     if server:
-        ctx.set_psk_server_callback(lambda identity: key if identity == "relay4" else b"")
+        ctx.set_psk_server_callback(lambda identity: key if identity == "relay5" else b"")
     else:
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE
-        ctx.set_psk_client_callback(lambda hint: ("relay4", key))
+        ctx.set_psk_client_callback(lambda hint: ("relay5", key))
     return ctx
 
 def private(host):
@@ -58,6 +58,7 @@ def pump(s, stopped, handle, drain=lambda: b"", channel=None):
         data = drain()
         if channel:
             data += channel.drain()
+            data += channel.files.drain()
         if now >= beat:
             data += FRAME.pack(b"H",0,0)
             beat = now + .4
@@ -70,12 +71,15 @@ def pump(s, stopped, handle, drain=lambda: b"", channel=None):
             buf.extend(chunk)
             while len(buf) >= FRAME.size:
                 op,a,b = FRAME.unpack_from(buf)
-                if op==b"C":
+                if op in (b"C",b"F"):
                     if not channel or not 0<a<=16384:
                         raise ConnectionError("Unexpected clipboard packet")
                     if len(buf)<FRAME.size+a:
                         break
-                    channel.receive(b,buf[FRAME.size:FRAME.size+a])
+                    if op==b"F":
+                        channel.files.receive(b,bytes(buf[FRAME.size:FRAME.size+a]))
+                    else:
+                        channel.receive(b,buf[FRAME.size:FRAME.size+a])
                     del buf[:FRAME.size+a]
                     continue
                 del buf[:FRAME.size]

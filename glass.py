@@ -123,7 +123,8 @@ class Devices(QWidget):
         p.setPen(QPen(QColor("#7df5d9" if self.active else "#bbd7fa"),2))
         for dy in (-6,6):
             p.drawLine(QPointF(mid-3*d,43+dy),QPointF(mid+4*d,43))
-        for offset,title in [(-112,"Windows"),(112,"Mac")]:
+        spread = min(112,mid-55)
+        for offset,title in [(-spread,"Windows"),(spread,"Mac")]:
             x = mid+offset
             p.setPen(QPen(QColor("#ffffff"),1.5))
             p.setBrush(QColor(255,255,255,170))
