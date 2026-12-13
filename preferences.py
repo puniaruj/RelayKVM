@@ -28,18 +28,21 @@ def load():
     return json.loads(SETTINGS.read_text(encoding="utf8"))
 
 
-def save(address, reconnect):
+def save(address, reconnect,receiver=None,sharing=False):
     HOME.mkdir(mode=0o700,parents=True,exist_ok=True)
     tmp = SETTINGS.with_suffix(".new")
-    tmp.write_text(json.dumps({"address":address,"reconnect":bool(reconnect)}),encoding="utf8")
+    data = {"address":address,"reconnect":bool(reconnect)}
+    if receiver is not None:
+        data.update(receiver=receiver,sharing=sharing)
+    tmp.write_text(json.dumps(data),encoding="utf8")
     tmp.replace(SETTINGS)
 
 
-def remember(address, password, reconnect):
+def remember(address, password, reconnect,receiver=None,sharing=False):
     store = vault()
     if store.get_password(SERVICE,ACCOUNT) != password:
         store.set_password(SERVICE,ACCOUNT,password)
-    save(address,reconnect)
+    save(address,reconnect,receiver,sharing)
 
 
 def forget():

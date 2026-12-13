@@ -6,8 +6,8 @@ from PySide6.QtWidgets import (QApplication,QHBoxLayout,QVBoxLayout,QMenu,
     QSystemTrayIcon,QLineEdit,QComboBox,QStackedWidget,QWidget,QCheckBox,QMessageBox)
 from PySide6.QtGui import QIcon,QDesktopServices
 from PySide6.QtCore import Qt,QTimer,Signal,QUrl,QLockFile
-import link, service, preferences as prefs, updates
-from glass import Surface, Devices, label, button, panel, STYLE, Toggle
+import link, service, preferences as prefs, updates, sharing
+from glass import Surface, Devices, label, button, panel, STYLE, Toggle, status_icon
 
 WIN = prefs.WIN
 SMOKE = "--smoke-test" in sys.argv
@@ -30,11 +30,18 @@ class Relay(Surface):
 
     def __init__(self):
         super().__init__()
+        self.setWindowFlag(Qt.FramelessWindowHint)
+        self.setAttribute(Qt.WA_TranslucentBackground)
         self.setWindowTitle("Relay")
         self.setWindowIcon(QIcon(str(APP)))
         self.setFixedWidth(504)
         self.session = self.next_update = self.prepared = None
         self.busy = self.quitting = self.persisted = False
+        self.server = not WIN
+        self.online = False
+        self.clipboard = self.channel = None
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.sync)
         self.event_ready.connect(self.process)
         main = QVBoxLayout(self)
         main.setContentsMargins(23,18,23,14)
@@ -47,7 +54,8 @@ class Relay(Surface):
             self.tabs.append(b)
         logo = label("")
         logo.setPixmap(QIcon(str(APP)).pixmap(32,32))
-        row(main,logo,label("Relay","brand"),None,*self.tabs)
+        row(main,logo,label("Relay","brand"),None,*self.tabs,
+            button("−",self.showMinimized,"chrome"),button("×",self.close,"chrome"))
         main.addWidget(self.pages)
         connect,settings = QWidget(),QWidget()
         self.pages.addWidget(connect)
@@ -64,31 +72,34 @@ class Relay(Surface):
         self.status.setWordWrap(True)
         self.status.setMinimumHeight(36)
         top.addWidget(self.status)
+        self.send_mode = button("Sender",lambda:self.role(False),"role")
+        self.recv_mode = button("Receiver",lambda:self.role(True),"role")
+        for item in (self.send_mode,self.recv_mode):
+            item.setCheckable(True)
+        row(top,self.send_mode,self.recv_mode)
         form = panel(layout)
-        form.addWidget(label("Mac address","caption"))
+        self.address_label = label("","caption")
+        self.refresh = button("Refresh",lambda:self.role(True),"link")
+        row(form,self.address_label,None,self.refresh)
         self.address = QComboBox()
         self.address.setEditable(True)
         self.address.setInsertPolicy(QComboBox.NoInsert)
         self.address.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
         self.address.lineEdit().setPlaceholderText("Wi-Fi or Tailscale IPv4")
-        if not WIN:
-            self.address.addItems(service.addresses())
         form.addWidget(self.address)
         self.code = QLineEdit()
-        self.code.setPlaceholderText("Enter the code from your Mac" if WIN else "12 or more characters")
+        self.code.setPlaceholderText("Enter the same code on both computers")
         self.code.setEchoMode(QLineEdit.Password)
-        self.code.setMaxLength(128)
+        self.code.setMaxLength(2147483647)
         self.eye = button("Show",self.reveal,"link")
         self.gen = button("Generate",self.generate,"link")
         self.copy = button("Copy",self.copy_code,"link")
         row(form,label("Pairing code","caption"),None,self.gen,self.eye,self.copy)
-        self.gen.setVisible(not WIN)
-        self.copy.setVisible(not WIN)
         form.addWidget(self.code)
         self.action = button("Connect" if WIN else "Start receiver",self.toggle,"primary")
         form.addSpacing(3)
         form.addWidget(self.action)
-        self.hint = label("F8   Switch computers      ·      Ctrl + Esc   Return to Windows")
+        self.hint = label("")
         self.hint.setAlignment(Qt.AlignCenter)
         layout.addWidget(self.hint)
         layout.addStretch()
@@ -102,8 +113,12 @@ class Relay(Surface):
         self.auto = Toggle("Reconnect automatically")
         self.auto.setChecked(True)
         self.login = Toggle("Open Relay at login")
-        for w in (self.remember,self.auto,self.login):
+        self.share = Toggle("Share text and images both ways")
+        for w in (self.remember,self.auto,self.login,self.share):
             options.addWidget(w)
+        warning = label("Disconnect to change pairing and sharing. Enable on both devices. Copied passwords may also sync.")
+        warning.setWordWrap(True)
+        options.addWidget(warning)
         self.forget = button("Forget pairing",self.forget_pair)
         options.addWidget(self.forget)
         if not WIN:
@@ -119,18 +134,18 @@ class Relay(Surface):
         layout.addStretch()
         self.footer = label("Windows controller" if WIN else "Mac receiver")
         row(main,self.footer,None,button("Quit Relay",self.quit_app,"link"))
-        self.tray = QSystemTrayIcon(self.windowIcon(),self)
+        self.tray = QSystemTrayIcon(status_icon(False),self)
         self.menu = QMenu()
         self.tray_status = self.menu.addAction("Relay")
         self.tray_status.setEnabled(False)
         self.menu.addAction("Open Relay",lambda:self.present())
         self.menu.addAction("Settings",lambda:self.present(1))
-        if not WIN:
-            self.menu.addAction("Copy pairing code",self.copy_code)
+        self.copy_action = self.menu.addAction("Copy pairing code",self.copy_code)
         self.switch = self.menu.addAction(self.action.text(),self.toggle)
         self.menu.addSeparator()
         self.menu.addAction("Quit Relay",self.quit_app)
         self.tray.setContextMenu(self.menu)
+        self.role(self.server)
         if WIN:
             self.tray.activated.connect(lambda r:self.present() if r==QSystemTrayIcon.Trigger else None)
         if not SMOKE:
@@ -139,7 +154,65 @@ class Relay(Surface):
         self.login.clicked.connect(self.change_login)
         self.remember.clicked.connect(self.change_memory)
         self.auto.clicked.connect(self.change_auto)
+        self.share.clicked.connect(self.change_sharing)
         self.adjustSize()
+
+    def role(self,server):
+        if self.session:
+            return
+        self.server = server
+        self.send_mode.setChecked(not server)
+        self.recv_mode.setChecked(server)
+        self.devices.server = server
+        self.devices.update()
+        self.address.clear()
+        if server:
+            self.address.addItems(service.addresses())
+            if not self.code.text():
+                self.generate()
+        else:
+            if self.persisted:
+                stored = prefs.load()
+                if not stored.get("receiver",not WIN):
+                    self.address.setCurrentText(stored["address"])
+            elif self.code.echoMode()==QLineEdit.Normal:
+                self.code.clear()
+        self.address_label.setText("This computer’s address" if server else "Receiver address")
+        self.refresh.setVisible(server)
+        self.gen.setVisible(server)
+        self.copy.setVisible(server)
+        self.copy_action.setVisible(server)
+        self.footer.setText(service.LOCAL+"  /  "+("Receiver" if server else "Sender"))
+        self.hint.setText("Use F8 on the sender to switch control" if server else
+                          "F8   Switch computers      ·      Ctrl + Esc   Return to "+service.LOCAL)
+        self.status.setText("Receive from "+service.REMOTE if server else "Control "+service.REMOTE)
+        self.controls(False)
+
+    def change_sharing(self,on):
+        if self.persisted:
+            try:
+                data = prefs.load()
+                prefs.save(data["address"],data["reconnect"],data.get("receiver",not WIN),on)
+            except Exception:
+                self.share.setChecked(not on)
+                QMessageBox.warning(self,"Relay","Could not save clipboard preferences.")
+
+    def sync(self):
+        if self.online and self.clipboard and self.channel:
+            self.clipboard.read(self.channel,self.code.text())
+
+    def connection(self,active):
+        if self.online==active:
+            return
+        self.online = active
+        self.tray.setIcon(status_icon(active))
+        self.footer.setText(service.LOCAL+"  /  "+("Receiver" if self.server else "Sender")+
+                            ("  ·  Connected" if active else ""))
+        if self.clipboard and active:
+            self.clipboard.skip()
+            self.timer.start(130)
+        else:
+            self.timer.stop()
 
     def tab(self,n):
         self.pages.setCurrentIndex(n)
@@ -164,16 +237,20 @@ class Relay(Surface):
             self.login.setChecked(prefs.startup())
             data = prefs.load()
             if data:
+                self.role(data.get("receiver",not WIN))
+                self.share.setChecked(data.get("sharing",False))
                 self.address.setCurrentText(data["address"])
                 self.auto.setChecked(data["reconnect"])
                 key = prefs.vault().get_password(prefs.SERVICE,prefs.ACCOUNT)
                 if key:
                     self.code.setText(key)
+                    self.code.setEchoMode(QLineEdit.Password)
+                    self.eye.setText("Show")
                     self.persisted = True
                     if self.auto.isChecked():
                         QTimer.singleShot(0,self.toggle)
                     return
-            if not WIN:
+            if self.server:
                 self.generate()
         except Exception:
             self.status.setText("Could not restore pairing. Check access to your credential store.")
@@ -188,7 +265,8 @@ class Relay(Surface):
     def change_auto(self,on):
         if self.persisted:
             try:
-                prefs.save(prefs.load()["address"],on)
+                data = prefs.load()
+                prefs.save(data["address"],on,data.get("receiver",not WIN),self.share.isChecked())
             except Exception:
                 self.auto.setChecked(not on)
                 QMessageBox.warning(self,"Relay","Could not save your preference.")
@@ -211,7 +289,7 @@ class Relay(Surface):
             return False
         self.persisted = False
         self.code.clear()
-        if WIN:
+        if not self.server:
             self.address.setCurrentText("")
         else:
             self.generate()
@@ -238,12 +316,13 @@ class Relay(Surface):
             QTimer.singleShot(60000,lambda:clip.clear() if clip.text()==value else None)
 
     def controls(self,running):
-        for w in (self.code,self.address,self.gen,self.auto,self.remember,self.forget):
+        for w in (self.code,self.address,self.gen,self.auto,self.remember,self.forget,
+                  self.share,self.refresh,self.send_mode,self.recv_mode):
             w.setEnabled(not running)
         self.auto.setEnabled(not running and self.remember.isChecked())
         self.action.setEnabled(True)
-        text = (("Disconnect" if WIN else "Stop receiver") if running else
-                ("Connect" if WIN else "Start receiver"))
+        text = (("Stop receiver" if self.server else "Disconnect") if running else
+                ("Start receiver" if self.server else "Connect"))
         self.action.setText(text)
         self.switch.setText(text)
         self.switch.setEnabled(True)
@@ -262,13 +341,16 @@ class Relay(Surface):
             self.status.setText(str(exc))
             return
         self.saved_this_time = False
+        self.clipboard = sharing.Clipboard() if self.share.isChecked() else None
+        channel = self.channel = sharing.Channel(self.share.isChecked(),
+            lambda kind,data:self.event_ready.emit("clip",(channel,kind,data)))
         self.session = stop = threading.Event()
         self.controls(True)
-        self.status.setText("Connecting…" if WIN else "Starting receiver…")
+        self.status.setText("Starting receiver…" if self.server else "Connecting…")
         retry = self.auto.isChecked()
         def worker():
             try:
-                service.run(ip,password,stop,lambda msg:self.event_ready.emit("state",msg),not WIN,retry)
+                service.run(ip,password,stop,lambda msg:self.event_ready.emit("state",msg),self.server,retry,channel)
             except Exception as exc:
                 self.event_ready.emit("state",str(exc))
             finally:
@@ -276,18 +358,27 @@ class Relay(Surface):
         threading.Thread(target=worker,daemon=True).start()
 
     def process(self,kind,value):
+        if kind=="clip":
+            channel,typ,data = value
+            if channel is self.channel and self.online and self.clipboard and not self.session.is_set():
+                self.clipboard.write(typ,data)
+            return
         if kind=="state":
             self.status.setText(value)
             self.tray_status.setText(value)
             self.tray.setToolTip(value)
             active = value.startswith(("Mac active","Windows active","Paired with"))
+            if value.startswith("Release modifiers"):
+                return
+            self.connection(active)
             self.devices.active = ("Mac" if value.startswith("Mac") else "Windows") if active else ""
             self.devices.update()
-            if active or value.startswith("Waiting for Windows"):
+            if active or value.startswith("Waiting for "):
                 if self.remember.isChecked() and not self.saved_this_time:
                     self.saved_this_time = True
                     try:
-                        prefs.remember(self.address.currentText().strip(),self.code.text(),self.auto.isChecked())
+                        prefs.remember(self.address.currentText().strip(),self.code.text(),self.auto.isChecked(),
+                                       self.server,self.share.isChecked())
                         self.persisted = True
                     except Exception:
                         self.footer.setText("Couldn’t save to credential store")
@@ -295,6 +386,8 @@ class Relay(Surface):
                     self.code.setEchoMode(QLineEdit.Password)
                     self.eye.setText("Show")
         elif kind=="end":
+            self.connection(False)
+            self.clipboard = self.channel = None
             self.session = None
             self.controls(False)
             self.devices.active = ""

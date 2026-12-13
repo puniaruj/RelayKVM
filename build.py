@@ -25,7 +25,7 @@ else:
     import plistlib
     p=Path(plist)
     info=plistlib.loads(p.read_bytes())
-    info.update(LSUIElement=True,CFBundleShortVersionString="0.3.0",
+    info.update(LSUIElement=True,CFBundleShortVersionString="0.4.0",
                 NSLocalNetworkUsageDescription="Pair with your Windows controller on the local network.")
     p.write_bytes(plistlib.dumps(info))
     check_call(["codesign","--force","--deep","--sign","-",app])

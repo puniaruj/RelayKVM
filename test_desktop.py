@@ -11,7 +11,9 @@ import link,preferences,service,updates
 class DesktopTests(TestCase):
     def test_personal(self):
         self.assertEqual(link.validate("Test custom code!"),"Test custom code!")
-        for bad in ("","pass","1111111111111111"," Space at start"):
+        for code in ("x","pass","1111111111111111"," Space at start","海 ↔ 🌈","a"*256):
+            self.assertEqual(link.validate(code),code)
+        for bad in ("",):
             with self.assertRaises(ValueError):
                 link.validate(bad)
         self.assertNotEqual(link.code(),link.code())
@@ -42,10 +44,10 @@ class DesktopTests(TestCase):
             cancel.wait.assert_called_once_with(2)
 
     def test_selection(self):
-        url = f"https://github.com/{updates.REPO}/releases/download/v0.4.0/{updates.ASSET}"
+        url = f"https://github.com/{updates.REPO}/releases/download/v9.0.0/{updates.ASSET}"
         asset = dict(name=updates.ASSET,browser_download_url=url,digest="sha256:"+"a"*64,size=8)
-        release = dict(tag_name="v0.4.0",draft=False,assets=[asset])
-        self.assertEqual(updates.choose([release])[0],"v0.4.0")
+        release = dict(tag_name="v9.0.0",draft=False,assets=[asset])
+        self.assertEqual(updates.choose([release])[0],"v9.0.0")
         self.assertIsNone(updates.choose([dict(release,draft=True)]))
         self.assertIsNone(updates.choose([dict(release,tag_name="v0.1.0")]))
         asset["browser_download_url"] = "https://example.org/"+updates.ASSET

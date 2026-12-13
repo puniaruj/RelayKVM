@@ -61,4 +61,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha256sum Relay-* > SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --title "Relay $GITHUB_REF_NAME" --notes "Update both computers together. New glass interface, saved pairing via the system credential store, custom or generated codes, Mac clipboard support, optional launch at login, automatic reconnect and in-app updates. Quit old copies first. Windows is unsigned and Mac is ad hoc signed without notarization. See README for setup and limitations." Relay-* SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --title "Relay $GITHUB_REF_NAME" --notes "Upgrade both computers. Choose Sender or Receiver on either platform. Opt in to text and image clipboard sync in Settings on both sides before connecting. New dark glass UI, live green/gray tray icons and flexible pairing codes. Use a strong code. Windows unsigned, Mac ad hoc signed without notarization. See README for permissions and limitations." Relay-* SHA256SUMS.txt

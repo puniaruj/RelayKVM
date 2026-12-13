@@ -12,7 +12,7 @@ import tempfile
 from urllib.request import urlopen
 import certifi
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 REPO = "puniaruj/RelayKVM"
 WIN = sys.platform == "win32"
 ASSET = "Relay-Windows.exe" if WIN else (

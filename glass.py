@@ -2,41 +2,71 @@ from PySide6.QtCore import Qt, QPointF, QRectF
 from PySide6.QtGui import QColor, QPainter, QPen, QLinearGradient, QRadialGradient
 from PySide6.QtWidgets import QWidget, QLabel, QPushButton, QFrame, QVBoxLayout, QCheckBox
 
+from PySide6.QtGui import QIcon,QPixmap,QPainterPath
+import sys
+
 STYLE = """
-QWidget { color:#132940; font-size:14px; }
+QWidget { color:#eef5ff; font-size:14px; }
 QLabel {background:transparent;}
-QLabel#brand {font-size:23px;font-weight:700;letter-spacing:-1px}
-QLabel#heading {font-size:19px;font-weight:650}
-QLabel#muted {color:#415976;font-size:13px}
-QLabel#caption {font-size:13px;font-weight:600}
-QLabel#state {font-size:13px; color:#1b5269;font-weight:600}
-QFrame#glass {border-radius:22px;background:rgba(255,255,255,143);border:1px solid rgba(255,255,255,225)}
-QPushButton {font-weight:550; border-radius:13px;padding:9px 14px;
-             border:1px solid rgba(255,255,255,214);background:rgba(255,255,255,132)}
-QPushButton:hover {background:#f8fcff}
-QPushButton:pressed {background:#ccdfee}
-QPushButton:disabled {color:#62768a;background:rgba(220,230,240,120)}
-QPushButton#nav {background:transparent; border:0; padding:7px 15px;color:#435a78}
-QPushButton#nav:checked {background:rgba(255,255,255,214);color:#132940}
-QPushButton#primary {background:#163e60;color:white;border:1px solid #2c577c;
-                      font-weight:600;padding:12px; border-radius:15px}
-QPushButton#primary:hover {background:#225378}
-QPushButton#primary:disabled {background:#66829c}
-QPushButton#link {background:transparent;color:#225779;border:none;padding:6px}
-QPushButton#link:hover {color:#091b35}
+QLabel#brand {font-size:22px;font-weight:700;letter-spacing:-1px}
+QLabel#heading {font-size:18px;font-weight:650}
+QLabel#muted {color:#b6c6dc;font-size:13px}
+QLabel#caption {font-size:13px;font-weight:600;color:#deeafb}
+QLabel#state {font-size:14px; color:#c1f8f0;font-weight:600}
+QFrame#glass {border-radius:22px;background:rgba(18,26,48,132);border:1px solid rgba(211,231,255,42)}
+QPushButton {font-weight:550; border-radius:12px;padding:9px 13px;
+             border:1px solid rgba(210,238,255,46);background:rgba(200,231,255,20)}
+QPushButton:hover {background:rgba(189,226,255,42)}
+QPushButton:pressed {background:#293957}
+QPushButton:disabled {color:#8594ae;background:rgba(110,130,164,26)}
+QPushButton#nav,QPushButton#chrome {background:transparent; border:0;padding:7px 10px;color:#bdc9df}
+QPushButton#chrome {font-size:19px;padding:2px 5px;}
+QPushButton#chrome:hover,QPushButton#nav:hover {background:rgba(255,255,255,22);color:white}
+QPushButton#nav:checked {background:rgba(215,231,255,32);color:white}
+QPushButton#role {border:1px solid rgba(255,255,255,24);background:rgba(5,9,25,92);color:#b5c5df}
+QPushButton#role:hover {background:rgba(127,187,247,36)}
+QPushButton#role:checked {background:rgba(89,231,217,35);color:#96fcec;border:1px solid rgba(121,247,233,112)}
+QPushButton#primary {background:qlineargradient(x1:0,y1:0,x2:1,y2:0,stop:0 #77efd4,stop:1 #8bcdfd);color:#071b2b;
+                      border:1px solid #a3efff;font-weight:700;padding:12px; border-radius:14px}
+QPushButton#primary:hover {background:#aaf5f0}
+QPushButton#primary:disabled {background:#58728b}
+QPushButton#link {background:transparent;color:#92d9fc;border:none;padding:5px}
+QPushButton#link:hover {color:white}
 QLineEdit,QComboBox {padding:10px 12px;border-radius:12px;
-  border:1px solid rgba(130,163,186,94);background:rgba(255,255,255,180);
-  selection-background-color:#215878;selection-color:white}
-QLineEdit:focus,QComboBox:focus,QPushButton:focus {border:1px solid #4284bd}
-QLineEdit:disabled,QComboBox:disabled {color:#3e5470}
+  border:1px solid rgba(176,206,244,46);background:rgba(3,10,27,148);
+  selection-background-color:#275878;selection-color:white}
+QLineEdit:focus,QComboBox:focus,QPushButton:focus {border:1px solid #73cec4}
+QLineEdit:disabled,QComboBox:disabled {color:#adbfdb}
 QComboBox::drop-down {width:28px;border:none}
-QComboBox QAbstractItemView {background:white;color:#163e60;selection-background-color:#bee7fb}
-QCheckBox {font-weight:550; spacing:10px; padding:6px 0}
-QCheckBox::indicator {width:34px;height:20px;border-radius:10px;background:#a5b6c9}
-QCheckBox::indicator:checked {background:#13678b}
-QMenu {background:#f3f9ff;color:#102640;}
-QMenu::item:selected {background:#cdeafd}
+QComboBox QAbstractItemView {background:#142039;color:white;selection-background-color:#31648a}
+QCheckBox {font-weight:550; spacing:10px; padding:5px 0}
+QCheckBox:disabled {color:#8b9bb7}
+QCheckBox::indicator {width:34px;height:20px;border-radius:10px;background:#50617c}
+QCheckBox::indicator:checked {background:#108778}
+QMenu,QMessageBox,QToolTip {background:#18253d;color:#f0f9ff}
+QMenu::item:selected {background:#2c5270}
 """
+
+def status_icon(connected):
+    image = QPixmap(64,64)
+    image.fill(Qt.transparent)
+    p = QPainter(image)
+    p.setRenderHint(QPainter.Antialiasing)
+    p.setBrush(QColor("#31e599" if connected else "#98a0ae"))
+    p.setPen(Qt.NoPen)
+    p.drawRoundedRect(QRectF(2,2,60,60),17,17)
+    pen = QPen(QColor("#0c1927"),5)
+    pen.setCapStyle(Qt.RoundCap)
+    p.setPen(pen)
+    for y,d in [(23,1),(41,-1)]:
+        point = QPointF(32+d*16,y)
+        p.drawLine(QPointF(32-d*16,y),point)
+        for dy in (-8,8):
+            p.drawLine(point,QPointF(32+d*8,y+dy))
+    p.end()
+    icon = QIcon(image)
+    icon.setIsMask(False)
+    return icon
 
 class Toggle(QCheckBox):
     def paintEvent(self,event):
@@ -49,23 +79,36 @@ class Toggle(QCheckBox):
         painter.end()
 
 class Surface(QWidget):
+    def mousePressEvent(self,event):
+        if event.button()==Qt.LeftButton and event.position().y()<64:
+            self.windowHandle().startSystemMove()
+
     def paintEvent(self,event):
         p = QPainter(self)
-        p.fillRect(self.rect(),QColor("#e9f1fb"))
-        for x,y,r,color in ((.06,.28,350,"#95dafa"),(.98,.1,330,"#bcbcf5"),
-                             (.9,.95,400,"#99e4dc"),(.08,.89,300,"#ced4fc")):
+        p.setRenderHint(QPainter.Antialiasing)
+        path = QPainterPath()
+        path.addRoundedRect(QRectF(self.rect()).adjusted(1,1,-1,-1),26,26)
+        p.setClipPath(path)
+        p.fillPath(path,QColor(7,12,26,218))
+        for x,y,r,color,alpha in ((.05,.16,280,"#0aa1b5",83),(.93,.08,360,"#7955eb",93),
+                                   (1,.85,315,"#087989",68),(.05,.93,275,"#504ebb",52)):
             g = QRadialGradient(self.width()*x,self.height()*y,r)
             c = QColor(color)
+            c.setAlpha(alpha)
             g.setColorAt(0,c)
             c.setAlpha(0)
             g.setColorAt(1,c)
             p.fillRect(self.rect(),g)
+        p.setClipping(False)
+        p.setPen(QPen(QColor(222,248,255,55),1))
+        p.drawPath(path)
         p.end()
 
 class Devices(QWidget):
     def __init__(self):
         super().__init__()
-        self.setFixedHeight(108)
+        self.setFixedHeight(106)
+        self.server = False
         self.active = ""
     def paintEvent(self,event):
         p = QPainter(self)
@@ -73,8 +116,13 @@ class Devices(QWidget):
         mid = self.width()/2
         p.setPen(Qt.NoPen)
         for i in range(-4,5):
-            p.setBrush(QColor("#148797" if self.active else "#9eb5cb"))
+            if abs(i)<2: continue
+            p.setBrush(QColor("#73eed9" if self.active else "#9eb5cb"))
             p.drawEllipse(QPointF(mid+11*i,43),2.2,2.2)
+        d = 1 if (sys.platform=="win32") != self.server else -1
+        p.setPen(QPen(QColor("#7df5d9" if self.active else "#bbd7fa"),2))
+        for dy in (-6,6):
+            p.drawLine(QPointF(mid-3*d,43+dy),QPointF(mid+4*d,43))
         for offset,title in [(-112,"Windows"),(112,"Mac")]:
             x = mid+offset
             p.setPen(QPen(QColor("#ffffff"),1.5))
@@ -82,7 +130,7 @@ class Devices(QWidget):
             p.drawRoundedRect(QRectF(x-43,13,86,55),9,9)
             g = QLinearGradient(x-40,15,x+40,70)
             g.setColorAt(0,QColor("#337ace" if offset<0 else "#5154be"))
-            g.setColorAt(1,QColor("#84e4ed" if offset<0 else "#ffaacb"))
+            g.setColorAt(1,QColor("#84e4ed" if offset<0 else "#bd8dfd"))
             p.setPen(Qt.NoPen)
             p.setBrush(g)
             p.drawRoundedRect(QRectF(x-39,17,78,47),6,6)
@@ -99,11 +147,11 @@ class Devices(QWidget):
                 p.drawLine(QPointF(x-6,33),QPointF(x+1,40))
                 p.drawLine(QPointF(x+1,40),QPointF(x-6,47))
                 p.drawLine(QPointF(x+3,47),QPointF(x+10,47))
-            p.setPen(QColor("#15324c"))
+            p.setPen(QColor("#e1eaf9"))
             p.drawText(QRectF(x-54,80,108,25),Qt.AlignCenter,title)
             if self.active==title:
                 p.setPen(Qt.NoPen)
-                p.setBrush(QColor("#058875"))
+                p.setBrush(QColor("#3af5ac"))
                 p.drawEllipse(QPointF(x-39,93),4,4)
         p.end()
 

@@ -9,10 +9,8 @@ def code():
     return "-".join("".join(secrets.choice(ALPHABET) for _ in range(5)) for _ in range(4))
 
 def validate(password):
-    if not 12 <= len(password) <= 128 or password != password.strip() or not password.isprintable():
-        raise ValueError("Use 12–128 characters without spaces at the ends.")
-    if len(set(password)) < 4:
-        raise ValueError("Choose a less repetitive pairing code.")
+    if not password:
+        raise ValueError("Enter a pairing code.")
     return password
 
 def context(server, password):
@@ -25,11 +23,11 @@ def context(server, password):
     ctx.set_ciphers(CIPHER)
     ctx.options |= ssl.OP_NO_TICKET
     if server:
-        ctx.set_psk_server_callback(lambda identity: key if identity == "relay1" else b"")
+        ctx.set_psk_server_callback(lambda identity: key if identity == "relay4" else b"")
     else:
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE
-        ctx.set_psk_client_callback(lambda hint: ("relay1", key))
+        ctx.set_psk_client_callback(lambda hint: ("relay4", key))
     return ctx
 
 def private(host):
@@ -49,7 +47,7 @@ def secure(raw, ctx, server):
     s.settimeout(1.5)
     return s
 
-def pump(s, stopped, handle, drain=lambda: b""):
+def pump(s, stopped, handle, drain=lambda: b"", channel=None):
     buf = bytearray()
     last = time.monotonic()
     beat = 0
@@ -58,6 +56,8 @@ def pump(s, stopped, handle, drain=lambda: b""):
         if now-last > 2.5:
             raise TimeoutError("Peer stopped responding")
         data = drain()
+        if channel:
+            data += channel.drain()
         if now >= beat:
             data += FRAME.pack(b"H",0,0)
             beat = now + .4
@@ -70,8 +70,18 @@ def pump(s, stopped, handle, drain=lambda: b""):
             buf.extend(chunk)
             while len(buf) >= FRAME.size:
                 op,a,b = FRAME.unpack_from(buf)
+                if op==b"C":
+                    if not channel or not 0<a<=16384:
+                        raise ConnectionError("Unexpected clipboard packet")
+                    if len(buf)<FRAME.size+a:
+                        break
+                    channel.receive(b,buf[FRAME.size:FRAME.size+a])
+                    del buf[:FRAME.size+a]
+                    continue
                 del buf[:FRAME.size]
-                if op == b"H":
+                if op==b"E" and channel:
+                    channel.peer = bool(a)
+                elif op == b"H":
                     last = time.monotonic()
                 else:
                     handle(op,a,b)
