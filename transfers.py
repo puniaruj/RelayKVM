@@ -55,7 +55,11 @@ def mark(path):
         with open(str(path)+":Zone.Identifier","w") as stream:
             stream.write("[ZoneTransfer]\nZoneId=3\n")
     elif sys.platform=="darwin":
-        os.setxattr(path,"com.apple.quarantine",f"0081;{int(time.time()):x};Relay;".encode())
+        import subprocess
+        result = subprocess.run(["/usr/bin/xattr","-w","com.apple.quarantine",
+                                 f"0081;{int(time.time()):x};Relay;",str(path)],timeout=2)
+        if result.returncode:
+            raise OSError("Unable to mark the downloaded file")
 
 
 class Transfers:

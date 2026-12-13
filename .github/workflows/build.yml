@@ -30,6 +30,7 @@ jobs:
           python-version: "3.13"
       - run: python -m pip install -r requirements.txt
       - run: python -m unittest -v
+      - run: python relay.py --smoke-test
       - run: python build.py
       - if: runner.os == 'macOS'
         run: |
