@@ -1,0 +1,4 @@
+pyinstaller==6.22.3
+pillow==13.0.0
+pystray==0.19.5 ; sys_platform == "win32"
+pyobjc-framework-Cocoa>=11,<14 ; sys_platform == "darwin"

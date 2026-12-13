@@ -1,0 +1,64 @@
+name: Build Relay
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ["*.md"]
+    tags: ["v*"]
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            file: Relay-Windows.exe
+          - os: macos-15
+            file: Relay-Mac-Apple-Silicon.zip
+          - os: macos-15-intel
+            file: Relay-Mac-Intel.zip
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest -v
+      - run: python build.py
+      - if: runner.os == 'macOS'
+        run: |
+          dist/Relay.app/Contents/MacOS/Relay --smoke-test
+          mv Relay-macOS.zip ${{ matrix.file }}
+      - if: runner.os == 'Windows'
+        run: |
+          Copy-Item dist/Relay.exe ${{ matrix.file }}
+          $app = Start-Process dist/Relay.exe -ArgumentList '--smoke-test' -PassThru -Wait
+          exit $app.ExitCode
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.file }}
+          path: ${{ matrix.file }}
+          if-no-files-found: error
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          path: assets
+          merge-multiple: true
+      - working-directory: assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum Relay-* > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --title "Relay $GITHUB_REF_NAME" --notes "Windows tray controller and Mac menu bar receiver. F8 switches input. Win+Space opens Spotlight and Alt+Tab switches apps. Quit older Relay copies before upgrading both devices. Unsigned Windows build and ad-hoc signed Mac apps without notarization. Live two-device shortcuts need hardware verification. See README for setup." Relay-* SHA256SUMS.txt

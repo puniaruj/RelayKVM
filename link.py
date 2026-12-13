@@ -1,0 +1,72 @@
+import ssl, socket, secrets, struct, time, select, ipaddress
+
+PORT = 49238
+FRAME = struct.Struct("!cii")
+CIPHER = "ECDHE-PSK-CHACHA20-POLY1305"
+ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+def code():
+    return "-".join("".join(secrets.choice(ALPHABET) for _ in range(5)) for _ in range(4))
+
+def context(server, password):
+    if not getattr(ssl, "HAS_PSK", False):
+        raise RuntimeError("Install Python 3.13 or newer with OpenSSL PSK support.")
+    key = password.upper().replace("-", "").replace(" ", "")
+    if len(key) != 20 or any(c not in ALPHABET for c in key):
+        raise ValueError("Enter all four groups of the Mac pairing code.")
+    key = key.encode()
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER if server else ssl.PROTOCOL_TLS_CLIENT)
+    ctx.minimum_version = ctx.maximum_version = ssl.TLSVersion.TLSv1_2
+    ctx.set_ciphers(CIPHER)
+    ctx.options |= ssl.OP_NO_TICKET
+    if server:
+        ctx.set_psk_server_callback(lambda identity: key if identity == "relay1" else b"")
+    else:
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+        ctx.set_psk_client_callback(lambda hint: ("relay1", key))
+    return ctx
+
+def private(host):
+    ip = ipaddress.IPv4Address(host)
+    if not any(ip in ipaddress.ip_network(n) for n in
+               ("10.0.0.0/8","172.16.0.0/12","192.168.0.0/16","100.64.0.0/10","127.0.0.0/8")):
+        raise ValueError("Use a private Wi-Fi or Tailscale IPv4 address.")
+    return str(ip)
+
+def secure(raw, ctx, server):
+    raw.settimeout(4)
+    raw.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+    s = ctx.wrap_socket(raw, server_side=server)
+    if s.cipher()[0] != CIPHER:
+        s.close()
+        raise ConnectionError("Unexpected cipher")
+    s.settimeout(1.5)
+    return s
+
+def pump(s, stopped, handle, drain=lambda: b""):
+    buf = bytearray()
+    last = time.monotonic()
+    beat = 0
+    while not stopped.is_set():
+        now = time.monotonic()
+        if now-last > 2.5:
+            raise TimeoutError("Peer stopped responding")
+        data = drain()
+        if now >= beat:
+            data += FRAME.pack(b"H",0,0)
+            beat = now + .4
+        if data:
+            s.sendall(data)
+        if s.pending() or select.select([s],[],[],.005)[0]:
+            chunk = s.recv(16384)
+            if not chunk:
+                raise ConnectionError("Disconnected")
+            buf.extend(chunk)
+            while len(buf) >= FRAME.size:
+                op,a,b = FRAME.unpack_from(buf)
+                del buf[:FRAME.size]
+                if op == b"H":
+                    last = time.monotonic()
+                else:
+                    handle(op,a,b)

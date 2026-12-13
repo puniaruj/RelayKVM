@@ -1,0 +1,10 @@
+__pycache__/
+*.spec
+dist/
+build/
+relay.ico
+relay.png
+relay.icns
+*.zip
+.venv/
+.DS_Store
