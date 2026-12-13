@@ -12,10 +12,11 @@ import tempfile
 from urllib.request import urlopen
 import certifi
 
-VERSION = "0.5.0"
+VERSION = "0.6.0"
 REPO = "puniaruj/RelayKVM"
 WIN = sys.platform == "win32"
-ASSET = "Relay-Windows.exe" if WIN else (
+INSTALLED = WIN and getattr(sys,"frozen",False) and Path(sys._MEIPASS).resolve()==(Path(sys.executable).parent/"_internal").resolve()
+ASSET = ("Relay-Windows-Setup.exe" if INSTALLED else "Relay-Windows.exe") if WIN else (
     "Relay-Mac-Apple-Silicon.zip" if platform.machine()=="arm64" else "Relay-Mac-Intel.zip")
 
 
@@ -71,11 +72,15 @@ def prepare(info,report):
     target = Path(sys.executable) if WIN else Path(sys.executable).parents[2]
     if not WIN and (target.suffix != ".app" or "AppTranslocation" in str(target)):
         raise RuntimeError("Move Relay to Applications and reopen it.")
-    stage = tempfile.TemporaryDirectory(prefix=".relay-",dir=target.parent)
+    stage = tempfile.TemporaryDirectory(prefix=".relay-",dir=None if INSTALLED else target.parent)
     folder = Path(stage.name)
     file = folder/ASSET
     download(info,file,report)
     report("Verifying the new app…")
+    if INSTALLED:
+        if file.read_bytes()[:2]!=b"MZ":
+            raise ValueError("Invalid Windows installer")
+        return stage,file,target
     if WIN:
         exe = file
     else:
@@ -91,6 +96,11 @@ def prepare(info,report):
 def install(prepared):
     stage,file,target = prepared
     env = dict(os.environ,PYINSTALLER_RESET_ENVIRONMENT="1")
+    if INSTALLED:
+        # Let Setup manage replacement, uninstall records and shortcuts.
+        subprocess.Popen([str(file),"/NORESTART"],env=env,cwd=stage.name)
+        stage._finalizer.detach()
+        return
     # Paths are arguments or environment values, never interpolated into commands.
     if WIN:
         env.update(RELAY_NEXT=str(file),RELAY_TARGET=str(target),RELAY_STAGE=stage.name)

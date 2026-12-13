@@ -13,6 +13,7 @@ PIXELS = 24000000
 class Channel:
     def __init__(self,enabled,deliver,notify=lambda *args:None):
         self.enabled = enabled
+        self.wake = lambda:None
         self.deliver = deliver
         self.lock = threading.Lock()
         self.files = Transfers(notify)
@@ -31,6 +32,7 @@ class Channel:
         if self.enabled and self.peer and 0 < len(data) <= LIMIT:
             with self.lock:
                 self.pending = (kind,data,0)
+            self.wake()
 
     def drain(self):
         with self.lock:

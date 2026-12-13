@@ -110,7 +110,13 @@ class Mini(Floating):
         row(self.box,self.connect_btn,self.settings)
         self.refresh_timer = QTimer(self)
         self.refresh_timer.timeout.connect(self.refresh)
+    def showEvent(self,event):
+        super().showEvent(event)
         self.refresh_timer.start(250)
+
+    def hideEvent(self,event):
+        self.refresh_timer.stop()
+        super().hideEvent(event)
 
     def refresh(self):
         app = self.owner

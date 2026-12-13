@@ -65,6 +65,7 @@ def mark(path):
 class Transfers:
     def __init__(self,notify):
         self.notify = notify
+        self.wake = lambda:None
         self.incoming = self.outgoing = None
         self.queue = deque()
         self.commands = SimpleQueue()
@@ -82,9 +83,11 @@ class Transfers:
 
     def offer(self,paths,copied=False):
         self.commands.put(("add",list(paths),copied))
+        self.wake()
 
     def decide(self,token,folder=None):
         self.commands.put(("reply",token,folder))
+        self.wake()
 
     def packet(self,kind,token,data=b""):
         return FRAME.pack(b"F",16+len(data),kind)+token+data

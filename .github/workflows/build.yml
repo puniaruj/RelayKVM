@@ -15,10 +15,13 @@ jobs:
         include:
           - os: windows-latest
             file: Relay-Windows.exe
+            installer: Relay-Windows-Setup.exe
           - os: macos-15
             file: Relay-Mac-Apple-Silicon.zip
+            installer: Relay-Mac-Apple-Silicon.pkg
           - os: macos-15-intel
             file: Relay-Mac-Intel.zip
+            installer: Relay-Mac-Intel.pkg
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -36,15 +39,35 @@ jobs:
         run: |
           dist/Relay.app/Contents/MacOS/Relay --smoke-test
           mv Relay-macOS.zip ${{ matrix.file }}
+          python package_mac.py
+          mv Relay-macOS.pkg ${{ matrix.installer }}
+          sudo installer -pkg "${{ matrix.installer }}" -target /
+          codesign --verify --deep --strict /Applications/Relay.app
+          /Applications/Relay.app/Contents/MacOS/Relay --smoke-test
+          pkgutil --pkg-info io.github.puniaruj.relaykvm.pkg
       - if: runner.os == 'Windows'
         run: |
-          Copy-Item dist/Relay.exe ${{ matrix.file }}
-          $app = Start-Process dist/Relay.exe -ArgumentList '--smoke-test' -PassThru -Wait
-          exit $app.ExitCode
+          Copy-Item dist/Relay-Windows.exe ${{ matrix.file }}
+          $app = Start-Process dist/Relay-Windows.exe -ArgumentList '--smoke-test' -WindowStyle Hidden -PassThru -Wait
+          if ($app.ExitCode) { throw "Portable smoke test failed" }
+          $version = python -c "import updates; print(updates.VERSION)"
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp "/DRelayVersion=$version" windows.iss
+          if ($LASTEXITCODE) { throw "Setup build failed" }
+          $dir = Join-Path $env:LOCALAPPDATA 'Programs\RelayKVM'
+          foreach ($pass in 1,2) {
+            $setup = Start-Process '.\Relay-Windows-Setup.exe' -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -WindowStyle Hidden -Wait -PassThru
+            if ($setup.ExitCode) { throw "Installer failed" }
+            $app = Start-Process "$dir\Relay.exe" -ArgumentList '--smoke-test' -WindowStyle Hidden -PassThru -Wait
+            if ($app.ExitCode) { throw "Installed smoke test failed" }
+          }
+          $remove = Start-Process "$dir\unins000.exe" -ArgumentList '/VERYSILENT /NORESTART' -WindowStyle Hidden -PassThru -Wait
+          if ($remove.ExitCode -or (Test-Path "$dir\Relay.exe")) { throw "Uninstall failed" }
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.file }}
-          path: ${{ matrix.file }}
+          path: |
+            ${{ matrix.file }}
+            ${{ matrix.installer }}
           if-no-files-found: error
   release:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -62,4 +85,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha256sum Relay-* > SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --title "Relay $GITHUB_REF_NAME" --notes "Update both devices. Mini menu bar panel, direct Mac icon drops, file requests with Accept or Decline, better clipboard image support and optional automatic update checks. Enable copied file offers in Settings to send from Finder and Explorer. Windows unsigned, Mac ad hoc signed without notarization. See README for setup and limitations." Relay-* SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --title "Relay $GITHUB_REF_NAME" --notes "New installations can use Relay-Windows-Setup.exe or the Mac .pkg for the matching chip. Quit Relay before installing. Portable EXE and ZIP files remain for existing users. This release reduces idle polling. Preview installers are unsigned, and the Mac app is ad hoc signed without notarization. Review the README and checksums." Relay-* SHA256SUMS.txt

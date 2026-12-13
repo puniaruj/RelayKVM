@@ -43,6 +43,8 @@ class Control:
                 _,x,y = self.queue.pop()
                 a,b = a+x,b+y
             self.queue.append((op,a,b))
+            if len(self.queue)==1 and hasattr(self,"wake"):
+                self.wake()
 
     def drain(self):
         with self.lock:

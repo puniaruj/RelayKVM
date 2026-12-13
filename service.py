@@ -2,6 +2,21 @@ import subprocess, re, socket, link, threading, ssl, sys
 WIN = sys.platform=="win32"
 LOCAL,REMOTE = ("Windows","Mac") if WIN else ("Mac","Windows")
 
+class Wake:
+    def __init__(self):
+        self.reader,self.writer = socket.socketpair()
+        self.writer.setblocking(False)
+
+    def signal(self):
+        try:
+            self.writer.send(b"x")
+        except OSError:
+            pass  # The queue is already signalled or the session ended.
+
+    def close(self):
+        self.reader.close()
+        self.writer.close()
+
 def connect(ip,password,stop,report):
     if WIN:
         from controller import Control
@@ -13,6 +28,7 @@ def connect(ip,password,stop,report):
             if stop.is_set():
                 return
             control = Control(stop,report)
+            control.wake = stop.wake.signal
             worker = threading.Thread(target=control.run,daemon=True)
             worker.start()
             try:
@@ -21,7 +37,7 @@ def connect(ip,password,stop,report):
                 if control.error:
                     raise control.error
                 report(LOCAL+" active   /   F8 to switch")
-                link.pump(s,stop,lambda *args:None,control.drain,stop.channel)
+                link.pump(s,stop,lambda *args:None,control.drain,stop.channel,stop.wake.reader)
             finally:
                 stop.set()
                 worker.join(1)
@@ -37,8 +53,13 @@ def run(ip,password,cancel,report,server,retry,clipboard=None):
             nonlocal delay
             delay = 2
             report(message)
+        session = Session()
+        session.wake = Wake()
+        if clipboard:
+            clipboard.wake = session.wake.signal
+            clipboard.files.wake = session.wake.signal
         try:
-            (receive if server else connect)(ip,password,Session(),progress)
+            (receive if server else connect)(ip,password,session,progress)
             reason = "Disconnected"
         except ssl.SSLError:
             reason = "Check your code and both app versions"
@@ -48,6 +69,7 @@ def run(ip,password,cancel,report,server,retry,clipboard=None):
         except OSError:
             reason = "Check the local address" if server else REMOTE+" unavailable"
         finally:
+            session.wake.close()
             if clipboard:
                 clipboard.reset()
         if cancel.is_set():
@@ -112,7 +134,7 @@ def receive(ip,password,stop,report):
                         if op==b"S":
                             report((LOCAL if a else REMOTE)+" active   /   "+peer[0])
                     try:
-                        link.pump(s,stop,handle,channel=stop.channel)
+                        link.pump(s,stop,handle,channel=stop.channel,wake=stop.wake.reader)
                     finally:
                         mac.reset()
                 return

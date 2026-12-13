@@ -47,7 +47,7 @@ def secure(raw, ctx, server):
     s.settimeout(1.5)
     return s
 
-def pump(s, stopped, handle, drain=lambda: b"", channel=None):
+def pump(s, stopped, handle, drain=lambda: b"", channel=None, wake=None):
     buf = bytearray()
     last = time.monotonic()
     beat = 0
@@ -59,33 +59,42 @@ def pump(s, stopped, handle, drain=lambda: b"", channel=None):
         if channel:
             data += channel.drain()
             data += channel.files.drain()
+        # Poll only during bulk transfers. A sender's input queue wakes select
+        # immediately. An idle peer otherwise sleeps until its heartbeat.
+        bulk = bool(data)
         if now >= beat:
             data += FRAME.pack(b"H",0,0)
             beat = now + .4
         if data:
             s.sendall(data)
-        if s.pending() or select.select([s],[],[],.005)[0]:
-            chunk = s.recv(16384)
-            if not chunk:
-                raise ConnectionError("Disconnected")
-            buf.extend(chunk)
-            while len(buf) >= FRAME.size:
-                op,a,b = FRAME.unpack_from(buf)
-                if op in (b"C",b"F"):
-                    if not channel or not 0<a<=16384:
-                        raise ConnectionError("Unexpected clipboard packet")
-                    if len(buf)<FRAME.size+a:
-                        break
-                    if op==b"F":
-                        channel.files.receive(b,bytes(buf[FRAME.size:FRAME.size+a]))
-                    else:
-                        channel.receive(b,buf[FRAME.size:FRAME.size+a])
-                    del buf[:FRAME.size+a]
-                    continue
-                del buf[:FRAME.size]
-                if op==b"E" and channel:
-                    channel.peer = bool(a)
-                elif op == b"H":
-                    last = time.monotonic()
+        wait = .003 if bulk else min(.4,max(0,beat-time.monotonic()))
+        if not s.pending():
+            ready = select.select([s,wake] if wake else [s],[],[],wait)[0]
+            if wake and wake in ready:
+                wake.recv(4096)
+            if s not in ready:
+                continue
+        chunk = s.recv(16384)
+        if not chunk:
+            raise ConnectionError("Disconnected")
+        buf.extend(chunk)
+        while len(buf) >= FRAME.size:
+            op,a,b = FRAME.unpack_from(buf)
+            if op in (b"C",b"F"):
+                if not channel or not 0<a<=16384:
+                    raise ConnectionError("Unexpected clipboard packet")
+                if len(buf)<FRAME.size+a:
+                    break
+                if op==b"F":
+                    channel.files.receive(b,bytes(buf[FRAME.size:FRAME.size+a]))
                 else:
-                    handle(op,a,b)
+                    channel.receive(b,buf[FRAME.size:FRAME.size+a])
+                del buf[:FRAME.size+a]
+                continue
+            del buf[:FRAME.size]
+            if op==b"E" and channel:
+                channel.peer = bool(a)
+            elif op == b"H":
+                last = time.monotonic()
+            else:
+                handle(op,a,b)
