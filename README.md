@@ -6,19 +6,19 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/puniaruj/RelayKVM/releases/download/v0.5.0/Relay-Windows.exe"><strong>↓ Windows x64</strong></a>
+  <a href="https://github.com/puniaruj/RelayKVM/releases/download/v0.6.0/Relay-Windows-Setup.exe"><strong>↓ Windows x64 Setup</strong></a>
   &nbsp; · &nbsp;
-  <a href="https://github.com/puniaruj/RelayKVM/releases/download/v0.5.0/Relay-Mac-Apple-Silicon.zip"><strong>↓ Mac · Apple silicon</strong></a>
+  <a href="https://github.com/puniaruj/RelayKVM/releases/download/v0.6.0/Relay-Mac-Apple-Silicon.pkg"><strong>↓ Mac · Apple silicon</strong></a>
   &nbsp; · &nbsp;
-  <a href="https://github.com/puniaruj/RelayKVM/releases/download/v0.5.0/Relay-Mac-Intel.zip"><strong>↓ Mac · Intel</strong></a>
+  <a href="https://github.com/puniaruj/RelayKVM/releases/download/v0.6.0/Relay-Mac-Intel.pkg"><strong>↓ Mac · Intel</strong></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/puniaruj/RelayKVM/releases/tag/v0.5.0">v0.5.0 preview</a>
+  <a href="https://github.com/puniaruj/RelayKVM/releases/tag/v0.6.0">v0.6.0 preview</a>
   &nbsp; · &nbsp; <a href="#quick-start">Setup</a>
   &nbsp; · &nbsp; <a href="#shortcuts">Shortcuts</a>
   &nbsp; · &nbsp; <a href="#troubleshooting">Troubleshooting</a>
-  &nbsp; · &nbsp; <a href="https://github.com/puniaruj/RelayKVM/releases/download/v0.5.0/SHA256SUMS.txt">Checksums</a>
+  &nbsp; · &nbsp; <a href="https://github.com/puniaruj/RelayKVM/releases/download/v0.6.0/SHA256SUMS.txt">Checksums</a>
 </p>
 
 <p align="center">
@@ -37,15 +37,21 @@ Relay is a software KVM for a desk with two computers. Either computer can suppl
 ## Quick start
 
 > [!IMPORTANT]
-> Install the **same version on both computers**. The Windows build is unsigned. The Mac builds are ad hoc signed and have no Apple notarization. Your operating system may warn or block launch. Review the [release and checksums](https://github.com/puniaruj/RelayKVM/releases/tag/v0.5.0) before running a preview build.
+> Install the **same version on both computers**. The installers and Windows app are unsigned. The Mac builds are ad hoc signed and have no Apple notarization. Your operating system may warn or block launch. Review the [release and checksums](https://github.com/puniaruj/RelayKVM/releases/tag/v0.6.0) before running a preview build.
 
-1. **Open Relay on both computers.** On Windows, keep the executable in a permanent folder you can write to. On Mac, unzip the download and move Relay.app to Applications. In **About This Mac**, an Apple M-series chip means Apple silicon.
+1. **Install Relay on both computers.** On Windows, run `Relay-Windows-Setup.exe` and open Relay from Start. On Mac, check **About This Mac**. Choose Apple silicon for an M-series chip or Intel for an Intel processor. Run the matching `.pkg` and open Relay from Applications.
 2. **Allow Mac input access.** In **System Settings → Privacy & Security → Accessibility**, allow Relay. For a Mac sender, allow Input Monitoring if prompted. Reopen Relay after changing permissions. Allow local network access if requested.
 3. **Set up the receiver.** On the computer you want to control, choose **Receiver**. Select its Wi-Fi or Tailscale IPv4 address, choose **Generate** and click **Start receiver**. Keep the address and code handy.
 4. **Connect the sender.** On the computer with the physical keyboard and mouse, choose **Sender**. Enter the receiver's address and exact code, then click **Connect**.
 5. **Try the switch.** When the icon turns green, release held keys and buttons, press <kbd>F8</kbd> and type in a blank document on the receiver. Press <kbd>F8</kbd> again to return.
 
 **Green** means connected. **Gray** means disconnected. Click the menu bar or tray icon to see which computer has control, send a file or open the full app. Closing the window leaves Relay running. Choose **Quit Relay** to exit.
+
+### Upgrading from a previous release
+
+Quit Relay from the tray or menu bar before running an installer. On Windows, the portable app's updater keeps it portable. To switch to an installed copy, turn off **Open Relay at login** in the portable app first, quit it, run Setup once and re-enable login from the Start menu copy. Uninstall through **Settings → Apps → Installed apps**.
+
+The [release page](https://github.com/puniaruj/RelayKVM/releases/tag/v0.6.0) also has the portable Windows executable and Mac ZIP archives.
 
 ## Sharing files and clipboard contents
 
@@ -108,7 +114,7 @@ Pair only computers you trust. The sender can control a signed-in desktop. Use a
 - Input, clipboard data and files travel over an authenticated TLS 1.2 connection using ECDHE-PSK and ChaCha20-Poly1305. Relay derives the shared key using scrypt. It does not log keystrokes.
 - Remembered codes use macOS Keychain or Windows Credential Manager. The address, role and reconnect preference live in your user profile.
 - Automatic checks contact GitHub on launch and every 12 hours while running. Disable them in Settings if you prefer. Checks include preview releases. You choose when to install.
-- **Install and restart** checks the asset size and SHA-256 digest against GitHub metadata and tests launch before replacing the app. This relies on GitHub and HTTPS. There is no separate publisher signature check. Windows uses a hidden PowerShell process for replacement. macOS may request permissions again after an update.
+- **Install and restart** checks the download size and SHA-256 digest against GitHub metadata. Installed Windows copies use Setup. Portable Windows copies use the standalone executable and Mac copies use the ZIP archive. These checks rely on GitHub and HTTPS. There is no separate publisher signature check. macOS may request permissions again after an update.
 
 </details>
 
@@ -124,6 +130,6 @@ python -m unittest -v
 python build.py
 ```
 
-Windows produces `dist/Relay.exe`. macOS produces `dist/Relay.app` and `Relay-macOS.zip`. The [build workflow](.github/workflows/build.yml) tests and packages all three targets. Hardware and keyboard layouts vary, so real two-computer reports are especially useful.
+For a Windows installer, compile `windows.iss` with Inno Setup 6 and the version flag shown in the workflow. On Mac, run `python package_mac.py` after building to create `Relay-macOS.pkg` alongside the ZIP archive. The [build workflow](.github/workflows/build.yml) tests and packages all three targets. Hardware and keyboard layouts vary, so real two-computer reports are especially useful.
 
 [Report a bug](https://github.com/puniaruj/RelayKVM/issues/new) with both OS versions, Relay version, sender role and steps to reproduce. Remove pairing codes, addresses and private clipboard contents from screenshots.
