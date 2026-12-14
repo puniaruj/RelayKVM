@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Aruj Punia
+# SPDX-License-Identifier: GPL-3.0-only
 """Clipboard packets share the authenticated stream with input and heartbeat frames."""
 import ctypes as C
 import sys

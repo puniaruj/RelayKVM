@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Aruj Punia
+# SPDX-License-Identifier: GPL-3.0-only
 from PySide6.QtCore import Qt, QPointF, QRectF
 from PySide6.QtGui import QColor, QPainter, QPen, QLinearGradient, QRadialGradient
 from PySide6.QtWidgets import QWidget, QLabel, QPushButton, QFrame, QVBoxLayout, QCheckBox

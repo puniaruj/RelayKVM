@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Aruj Punia
+# SPDX-License-Identifier: GPL-3.0-only
 """Mac event tap for Sender mode and Windows SendInput for Receiver mode."""
 import ctypes as C
 import collections

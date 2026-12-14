@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Aruj Punia
+# SPDX-License-Identifier: GPL-3.0-only
 """Cocoa status item accepting file URLs directly from Finder."""
 import objc
 import AppKit as A

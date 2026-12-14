@@ -1,5 +1,7 @@
+; Copyright (C) 2026 Aruj Punia
+; SPDX-License-Identifier: GPL-3.0-only
 #ifndef RelayVersion
-  #define RelayVersion "0.6.0"
+  #error Pass RelayVersion from src/updates.py
 #endif
 [Setup]
 AppId=io.github.puniaruj.relaykvm
@@ -14,9 +16,9 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 DisableProgramGroupPage=yes
 DisableDirPage=auto
-OutputDir=.
+OutputDir=..
 OutputBaseFilename=Relay-Windows-Setup
-SetupIconFile=relay.ico
+SetupIconFile=..\relay.ico
 UninstallDisplayIcon={app}\Relay.exe
 WizardStyle=modern
 Compression=lzma2
@@ -33,7 +35,7 @@ SignedUninstaller=yes
 Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 
 [Files]
-Source: "dist\Relay\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\dist\Relay\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{autoprograms}\Relay KVM"; Filename: "{app}\Relay.exe"

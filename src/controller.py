@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Aruj Punia
+# SPDX-License-Identifier: GPL-3.0-only
 import ctypes as C
 from ctypes import wintypes as W
 import threading, collections

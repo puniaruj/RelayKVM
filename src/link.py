@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Aruj Punia
+# SPDX-License-Identifier: GPL-3.0-only
 import ssl, socket, secrets, struct, time, select, ipaddress, hashlib
 
 PORT = 49238

@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Aruj Punia
+# SPDX-License-Identifier: GPL-3.0-only
 import ctypes as C
 
 # PC set 1 scan codes to Apple virtual key codes, ANSI layout.

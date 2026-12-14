@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Aruj Punia
+# SPDX-License-Identifier: GPL-3.0-only
 import hashlib
 import io
 from pathlib import Path
@@ -9,6 +11,24 @@ import link,preferences,service,updates
 
 
 class DesktopTests(TestCase):
+    def test_installer_routes(self):
+        self.assertEqual(updates.installer_name(True, "AMD64"), "Relay-Windows-Setup.exe")
+        self.assertEqual(updates.installer_name(False, "arm64"), "Relay-Mac-Apple-Silicon.pkg")
+        self.assertEqual(updates.installer_name(False, "x86_64"), "Relay-Mac-Intel.pkg")
+        with self.assertRaises(ValueError):
+            updates.installer_name(False, "unknown")
+
+    def test_installer_header(self):
+        def fake_download(info, path, report):
+            path.write_bytes(info)
+        with patch.object(updates.sys, "frozen", True, create=True), patch.object(
+                updates, "download", fake_download), patch.object(updates, "WIN", False):
+            with self.assertRaises(ValueError):
+                updates.prepare(b"PK", Mock())
+            stage, file = updates.prepare(b"xar!", Mock())
+            self.addCleanup(stage.cleanup)
+            self.assertEqual(file.read_bytes(), b"xar!")
+
     def test_input_wake(self):
         import select
         from reverse import MacSender

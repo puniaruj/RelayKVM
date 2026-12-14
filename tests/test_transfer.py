@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Aruj Punia
+# SPDX-License-Identifier: GPL-3.0-only
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory

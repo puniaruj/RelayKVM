@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Aruj Punia
+# SPDX-License-Identifier: GPL-3.0-only
 """Store credentials in the signed-in user's vault, never in the preferences file."""
 import json
 import os

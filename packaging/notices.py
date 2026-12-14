@@ -1,11 +1,20 @@
+# Copyright (C) 2026 Aruj Punia
+# SPDX-License-Identifier: GPL-3.0-only
 """Collect bundled project notices at build time without disclosing local paths."""
 import importlib.metadata as md
 from pathlib import Path
 import sys
+from updates import VERSION
 
 
 def generate():
     text = [
+        "Relay KVM | Copyright (C) 2026 Aruj Punia",
+        "This program is free software under the GNU General Public License, version 3 only.",
+        "You may redistribute and change it under that licence. There is no warranty.",
+        "Corresponding source and build instructions for this release",
+        "https://github.com/puniaruj/RelayKVM/tree/v" + VERSION,
+        Path("LICENSE").read_text(encoding="utf8"),
         "Relay KVM | Third-party notices",
         "The following terms cover their respective components, not Relay's own source.",
         "Relay uses dynamically linked Qt 6, PySide6 and Shiboken under LGPL v3.",
@@ -23,7 +32,7 @@ def generate():
     python_license = Path(sys.base_prefix)/"LICENSE.txt"
     if python_license.exists():
         text.append(python_license.read_text(encoding="utf8",errors="replace"))
-    packages = ("PySide6_Essentials","shiboken6","certifi","keyring","pywin32-ctypes",
+    packages = ("pillow","PySide6_Essentials","shiboken6","certifi","keyring","pywin32-ctypes",
                 "jaraco.classes","jaraco.context","jaraco.functools","more-itertools",
                 "pyobjc-core","pyobjc-framework-Cocoa","PyInstaller")
     for name in packages:

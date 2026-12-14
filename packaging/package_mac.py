@@ -1,10 +1,13 @@
+# Copyright (C) 2026 Aruj Punia
+# SPDX-License-Identifier: GPL-3.0-only
 """Create a native, non-relocatable installer for /Applications/Relay.app."""
 import os
 import plistlib
 from pathlib import Path
 from subprocess import check_call
 from tempfile import TemporaryDirectory
-from updates import VERSION
+import sys
+VERSION = sys.argv[1]
 
 with TemporaryDirectory() as tmp:
     root = Path(tmp)/"payload"

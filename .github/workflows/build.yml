@@ -7,6 +7,8 @@ on:
     tags: ["v*"]
 permissions:
   contents: read
+env:
+  PYTHONPATH: src
 jobs:
   build:
     strategy:
@@ -14,13 +16,10 @@ jobs:
       matrix:
         include:
           - os: windows-latest
-            file: Relay-Windows.exe
             installer: Relay-Windows-Setup.exe
           - os: macos-15
-            file: Relay-Mac-Apple-Silicon.zip
             installer: Relay-Mac-Apple-Silicon.pkg
           - os: macos-15-intel
-            file: Relay-Mac-Intel.zip
             installer: Relay-Mac-Intel.pkg
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
@@ -32,14 +31,15 @@ jobs:
         with:
           python-version: "3.13"
       - run: python -m pip install -r requirements.txt
-      - run: python -m unittest -v
-      - run: python relay.py --smoke-test
+      - run: python -m unittest discover -s tests -v
+      - run: python src/relay.py --smoke-test
+      - name: Match release tag to app version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: python -c "import os, updates; assert os.environ['GITHUB_REF_NAME'] == 'v' + updates.VERSION"
       - run: python build.py
       - if: runner.os == 'macOS'
         run: |
           dist/Relay.app/Contents/MacOS/Relay --smoke-test
-          mv Relay-macOS.zip ${{ matrix.file }}
-          python package_mac.py
           mv Relay-macOS.pkg ${{ matrix.installer }}
           sudo installer -pkg "${{ matrix.installer }}" -target /
           codesign --verify --deep --strict /Applications/Relay.app
@@ -47,11 +47,8 @@ jobs:
           pkgutil --pkg-info io.github.puniaruj.relaykvm.pkg
       - if: runner.os == 'Windows'
         run: |
-          Copy-Item dist/Relay-Windows.exe ${{ matrix.file }}
-          $app = Start-Process dist/Relay-Windows.exe -ArgumentList '--smoke-test' -WindowStyle Hidden -PassThru -Wait
-          if ($app.ExitCode) { throw "Portable smoke test failed" }
           $version = python -c "import updates; print(updates.VERSION)"
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp "/DRelayVersion=$version" windows.iss
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp "/DRelayVersion=$version" packaging/windows.iss
           if ($LASTEXITCODE) { throw "Setup build failed" }
           $dir = Join-Path $env:LOCALAPPDATA 'Programs\RelayKVM'
           foreach ($pass in 1,2) {
@@ -64,9 +61,8 @@ jobs:
           if ($remove.ExitCode -or (Test-Path "$dir\Relay.exe")) { throw "Uninstall failed" }
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.file }}
+          name: ${{ matrix.installer }}
           path: |
-            ${{ matrix.file }}
             ${{ matrix.installer }}
           if-no-files-found: error
   release:
@@ -84,5 +80,23 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          sha256sum Relay-* > SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --title "Relay $GITHUB_REF_NAME" --notes "New installations can use Relay-Windows-Setup.exe or the Mac .pkg for the matching chip. Quit Relay before installing. Portable EXE and ZIP files remain for existing users. This release reduces idle polling. Preview installers are unsigned, and the Mac app is ad hoc signed without notarization. Review the README and checksums." Relay-* SHA256SUMS.txt
+          set -eu
+          set -- Relay-Mac-Apple-Silicon.pkg Relay-Mac-Intel.pkg Relay-Windows-Setup.exe
+          for file in "$@"; do test -s "$file"; done
+          {
+            echo 'Install the matching build on both computers. Quit Relay first.'
+            echo
+            echo 'Mac and portable Windows users on 0.6 or earlier need one manual installation. Disable login startup in the old portable copy before switching.'
+            echo
+            echo 'Preview builds are unsigned. The Mac app is ad hoc signed and has no Apple notarization.'
+            echo
+            echo "Source, licences and build instructions are in [the tagged tree](https://github.com/$GITHUB_REPOSITORY/tree/$GITHUB_REF_NAME)."
+            echo
+            echo '<details><summary>SHA-256 checksums</summary>'
+            echo
+            echo '~~~'
+            sha256sum "$@"
+            echo '~~~'
+            echo '</details>'
+          } > notes.md
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --title "Relay ${GITHUB_REF_NAME#v}" --notes-file notes.md "$@"

@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Aruj Punia
+# SPDX-License-Identifier: GPL-3.0-only
 from PySide6.QtCore import Qt, QTimer, QPoint, QUrl
 from PySide6.QtWidgets import (QApplication,QWidget,QVBoxLayout,QHBoxLayout,
                                 QFileDialog,QPushButton)

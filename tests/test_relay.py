@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Aruj Punia
+# SPDX-License-Identifier: GPL-3.0-only
 import socket, ssl, threading, unittest, sys
 from unittest.mock import patch
 import link, receiver

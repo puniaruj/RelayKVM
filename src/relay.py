@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Aruj Punia
+# SPDX-License-Identifier: GPL-3.0-only
 """Relay desktop and tray. All network work runs outside the Qt event loop."""
 from pathlib import Path
 import sys
@@ -12,7 +14,7 @@ from glass import Surface, Devices, label, button, panel, STYLE, Toggle, status_
 
 WIN = prefs.WIN
 SMOKE = "--smoke-test" in sys.argv
-APP = Path(__file__).with_name("relay.png")
+APP = Path(__file__).with_name("relay.png") if getattr(sys, "frozen", False) else Path(__file__).resolve().parents[1] / "relay.png"
 
 
 def row(layout,*widgets):
@@ -157,7 +159,7 @@ class Relay(Surface):
         self.tray_status.setEnabled(False)
         self.menu.addAction("Open Relay",lambda:self.present())
         self.menu.addAction("Settings",lambda:self.present(1))
-        self.legal = button("Qt & third-party notices",self.open_notices,"link")
+        self.legal = button("Licences and notices",self.open_notices,"link")
         version.addWidget(self.legal)
         self.copy_action = self.menu.addAction("Copy pairing code",self.copy_code)
         self.switch = self.menu.addAction(self.action.text(),self.toggle)
@@ -198,7 +200,7 @@ class Relay(Surface):
         from PySide6.QtWidgets import QDialog,QPlainTextEdit
         doc = APP.with_name("THIRD-PARTY.txt")
         dialog = QDialog(self)
-        dialog.setWindowTitle("Qt and third-party notices")
+        dialog.setWindowTitle("Licences and notices")
         dialog.resize(660,510)
         layout = QVBoxLayout(dialog)
         view = QPlainTextEdit()
@@ -522,7 +524,7 @@ class Relay(Surface):
             automatic,self.background_check = self.background_check,False
             self.check.setEnabled(True)
             self.next_update = value if kind=="found" else None
-            self.check.setText("Install and restart" if self.next_update else "Check for updates")
+            self.check.setText("Open installer" if self.next_update else "Check for updates")
             if kind=="error":
                 self.notice.setText(value)
             elif value:

@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Aruj Punia
+# SPDX-License-Identifier: GPL-3.0-only
 import subprocess, re, socket, link, threading, ssl, sys
 WIN = sys.platform=="win32"
 LOCAL,REMOTE = ("Windows","Mac") if WIN else ("Mac","Windows")

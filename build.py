@@ -1,6 +1,9 @@
+# Copyright (C) 2026 Aruj Punia
+# SPDX-License-Identifier: GPL-3.0-only
 from pathlib import Path
 from subprocess import check_call
 import sys, os
+sys.path[:0] = ["src", "packaging"]
 from updates import VERSION
 from notices import generate
 
@@ -19,14 +22,14 @@ args=[sys.executable,"-m","PyInstaller","--noconfirm","--windowed","--name","Rel
       "--log-level","WARN","--add-data","relay.png:.","--add-data","THIRD-PARTY.txt:."]
 if sys.platform=="win32":
     image.save("relay.ico")
-    check_call([sys.executable,"-m","PyInstaller","--noconfirm","--log-level","WARN","windows.spec"])
+    check_call([sys.executable,"-m","PyInstaller","--noconfirm","--log-level","WARN","packaging/windows.spec"])
 else:
     image.save("relay.icns")
     identity = os.environ.get("RELAY_MAC_APP_IDENTITY")
     if identity:
         args.extend(["--codesign-identity",identity])
     check_call(args+["--icon","relay.icns","--osx-bundle-identifier","io.github.puniaruj.relaykvm",
-                     "--exclude-module","tkinter","relay.py"])
+                     "--exclude-module","tkinter","src/relay.py"])
     app="dist/Relay.app"
     plist=app+"/Contents/Info.plist"
     import plistlib
@@ -40,4 +43,4 @@ else:
     else:
         check_call(["codesign","--force","--deep","--sign","-",app])
     check_call(["codesign","--verify","--deep","--strict",app])
-    check_call(["ditto","-c","-k","--keepParent",app,"Relay-macOS.zip"])
+    check_call([sys.executable, "packaging/package_mac.py", VERSION])

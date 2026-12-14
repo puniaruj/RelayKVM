@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Aruj Punia
+# SPDX-License-Identifier: GPL-3.0-only
 """One incoming and one outgoing stream per peer. All disk I/O runs on the link thread."""
 from collections import deque
 from dataclasses import dataclass, field
