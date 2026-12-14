@@ -6,11 +6,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/puniaruj/RelayKVM/releases/download/v0.6.0/Relay-Windows-Setup.exe"><strong>↓ Windows x64 Setup</strong></a>
+  <a href="https://github.com/puniaruj/RelayKVM/releases/download/v0.7.0/Relay-Windows-Setup.exe"><strong>↓ Windows x64 Setup</strong></a>
   &nbsp; · &nbsp;
-  <a href="https://github.com/puniaruj/RelayKVM/releases/download/v0.6.0/Relay-Mac-Apple-Silicon.pkg"><strong>↓ Mac · Apple silicon</strong></a>
+  <a href="https://github.com/puniaruj/RelayKVM/releases/download/v0.7.0/Relay-Mac-Apple-Silicon.pkg"><strong>↓ Mac · Apple silicon</strong></a>
   &nbsp; · &nbsp;
-  <a href="https://github.com/puniaruj/RelayKVM/releases/download/v0.6.0/Relay-Mac-Intel.pkg"><strong>↓ Mac · Intel</strong></a>
+  <a href="https://github.com/puniaruj/RelayKVM/releases/download/v0.7.0/Relay-Mac-Intel.pkg"><strong>↓ Mac · Intel</strong></a>
 </p>
 
 <p align="center">
